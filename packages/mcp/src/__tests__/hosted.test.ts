@@ -233,6 +233,29 @@ describe('toHostedText()', () => {
     ).toBe('Approve.');
   });
 
+  it('removes pointers to tools the hosted server does not serve', () => {
+    expect(
+      toHostedText(
+        'List approvals. Use status=PENDING to see sends waiting for approve_agent_approval or reject_agent_approval. Next.'
+      )
+    ).toBe(
+      'List approvals. Use status=PENDING to see sends waiting for approval; approve or reject them in the Wraps dashboard. Next.'
+    );
+    expect(
+      toHostedText('List agents. Use the id from here with kill_agent and set_agent_policy. Next.')
+    ).toBe('List agents. Next.');
+    expect(
+      toHostedText(
+        "Metrics. For one message's own events use get_email_event_log, and for individual sends use list_recent_sends. Next."
+      )
+    ).toBe('Metrics. Next.');
+    expect(
+      toHostedText(
+        'Remove it. Lookup: to check whether an address is suppressed, and why, call list_suppressions with `email` first; this tool does not look up or list. Next.'
+      )
+    ).toBe('Remove it. This tool does not look up or list suppressions. Next.');
+  });
+
   it('rewrites the stdio role and scope hint to the hosted wording', () => {
     expect(
       toHostedText(
@@ -252,7 +275,13 @@ describe('toHostedText()', () => {
     const hosted = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
     const { tools } = await hosted.listTools();
     expect(tools.length).toBeGreaterThan(0);
-    expect(JSON.stringify(tools)).not.toMatch(STDIO_TERMS);
+    const out = JSON.stringify(tools);
+    expect(out).not.toMatch(STDIO_TERMS);
+    // No excluded tool is named anywhere. A workflow step type "send_email" is not the tool.
+    const named = [...AGENT_TOOLS, ...AWS_TOOLS].filter((name) =>
+      new RegExp(`\\b${name}\\b`).test(out.replaceAll('a send_email or send_sms step', ''))
+    );
+    expect(named).toEqual([]);
   });
 });
 

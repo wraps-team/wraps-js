@@ -21,6 +21,21 @@ const DROPPED_SENTENCES: RegExp[] = [
   new RegExp(`\\s*Set ${WRITE_FLAG}(?: to enable sending)?\\.`, 'g'),
   // "Not registered ... (WRAPS_AGENT_ID set) ..." : enforced mode does not exist when hosted.
   /\s*Not registered [^.]*\(WRAPS_AGENT_ID set\)[^.]*\./g,
+  // Pointers to tools the hosted server does not register (design Decision 2a, AWS-direct tools).
+  /\s*Use the id from here with kill_agent and set_agent_policy\./g,
+  /\s*For one message's own events use get_email_event_log, and for individual sends use list_recent_sends\./g,
+];
+
+/** Sentences rewritten, not dropped, because the caller still needs the rest of the point. */
+const REWRITTEN_SENTENCES: [RegExp, string][] = [
+  [
+    /Use status=PENDING to see sends waiting for approve_agent_approval or reject_agent_approval\./g,
+    'Use status=PENDING to see sends waiting for approval; approve or reject them in the Wraps dashboard.',
+  ],
+  [
+    /Lookup: to check whether an address is suppressed, and why, call list_suppressions with `email` first; this tool does not look up or list\./g,
+    'This tool does not look up or list suppressions.',
+  ],
 ];
 
 /** Clauses inside a sentence, removed with the conjunction that joins them. */
@@ -42,6 +57,9 @@ const HOSTED_ROLE_HINT =
  */
 export function toHostedText(text: string): string {
   let out = text.replace(ROLE_HINT, HOSTED_ROLE_HINT);
+  for (const [re, replacement] of REWRITTEN_SENTENCES) {
+    out = out.replace(re, replacement);
+  }
   for (const re of DROPPED_SENTENCES) {
     out = out.replace(re, '');
   }

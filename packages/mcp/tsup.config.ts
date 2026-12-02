@@ -25,7 +25,7 @@ export default defineConfig([
     ...shared,
     entry: ['src/index.ts'],
     dts: false,
-    clean: true,
+    clean: false,
     banner: {
       js: '#!/usr/bin/env node',
     },

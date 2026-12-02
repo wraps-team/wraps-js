@@ -88,7 +88,9 @@ function hostedConfig(target: WrapsApiTarget, fetchImpl: typeof fetch | undefine
  * Build an MCP server exposing the hosted API-backed tools for one caller.
  *
  * The server holds the caller's credential in `target` and nothing else: it registers only the
- * tools that call the Wraps API, leaves out the agent approval and lifecycle tools, and words
+ * tools that call the Wraps API, leaves out the tools that approve or reject sends and the ones that
+ * create, kill or set policy for agents (the read-only `list_agents` and `list_agent_approvals`
+ * stay), and words
  * every description for a remote caller. Build one per request.
  *
  * @param target - Where the API lives and the credential for this caller. Its `source` is
@@ -96,6 +98,7 @@ function hostedConfig(target: WrapsApiTarget, fetchImpl: typeof fetch | undefine
  * @param options.fetch - The `fetch` to call the API with (in-process or test use). Defaults to
  *   `target.fetch`, then the global `fetch`.
  * @returns A server with its tools registered, not yet connected to a transport.
+ * @throws Error If a tool registration fails. API failures never throw: they come back as tool errors.
  *
  * @example
  * ```ts
@@ -131,10 +134,11 @@ export function createApiToolServer(
  * @param options.parsedBody - The JSON body, when the caller has already consumed `request`.
  * @returns The MCP response. Protocol errors (for example a missing `Accept` header) are
  *   returned as responses, not thrown.
+ * @throws Error If the transport or server fails unexpectedly. Both are closed first.
  *
  * @example
  * ```ts
- * app.post('/mcp', (c) =>
+ * app.post('/mcp', async (c) =>
  *   handleHostedMcpRequest(c.req.raw, target, { parsedBody: await c.req.json() })
  * );
  * ```

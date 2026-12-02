@@ -25,7 +25,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "build": "tsup && chmod +x dist/index.js",
+    "build": "rm -rf dist && tsup && chmod +x dist/index.js",
     "dev": "tsup --watch",
     "clean": "rm -rf dist coverage",
     "test": "vitest run",
