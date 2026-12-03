@@ -21,9 +21,10 @@ user-agents only identify traffic in the user's own CloudTrail. `mcp` does the s
 tools, and also calls the Wraps API for its platform tools (`packages/mcp/src/api-client.ts`).
 `client` talks only to Wraps, with an API key, and never touches AWS.
 
-The hosted endpoint serves the API-backed tools without any AWS access: `@wraps.dev/mcp/api-tools` (`packages/mcp/src/api-tools.ts`)
-exports only the API-backed tools, with no AWS tools, no `estimate_cost` and none of the five agent
-approval and admin tools, and `apps/api` in the wraps repo serves it as `POST /mcp`. Stdio, the
+The hosted endpoint serves the API-backed tools without any AWS access: `@wraps.dev/mcp/api-tools`
+(`packages/mcp/src/api-tools.ts`) exports the hosted server builders (`createApiToolServer`, `handleHostedMcpRequest`), which build a
+server with only the API-backed tools (no AWS tools, no `estimate_cost`, none of the five agent
+approval and admin tools), and `apps/api` in the wraps repo serves it as `POST /mcp`. Stdio, the
 `wraps-mcp` command, is unchanged. A change to a tool's name, input or hosted wording reaches the hosted
 endpoint when `apps/api` takes the new `@wraps.dev/mcp`, so re-check its docs
 (`apps/website/public/llms-full.txt`) when the tool set changes.
