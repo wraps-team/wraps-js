@@ -172,7 +172,7 @@ describe('apiRequest() with source hosted', () => {
       { method: 'GET', path: '/v1/x' }
     );
     expect(r403.ok === false && r403.error.content[0]?.text).toBe(
-      "Permission denied (code: forbidden): no scope. The API key's scopes, its creator's role or the organization's plan does not allow this action. Ask an organization admin for a key with the scope this action needs, or check the plan."
+      "Permission denied (code: forbidden): no scope. The API key's scopes or the organization's plan does not allow this action. Ask an organization admin for a key with the scope this action needs, or check the plan."
     );
   });
 
@@ -262,7 +262,7 @@ describe('toHostedText()', () => {
         "Permission denied. Your role (for a wraps auth login session), your API key's scopes (for WRAPS_API_KEY) or your plan does not allow this action. Ask an organization admin to check your role or to create a key with the scope this action needs, or check your plan."
       )
     ).toBe(
-      "Permission denied. The API key's scopes, its creator's role or the organization's plan does not allow this action. Ask an organization admin for a key with the scope this action needs, or check the plan."
+      "Permission denied. The API key's scopes or the organization's plan does not allow this action. Ask an organization admin for a key with the scope this action needs, or check the plan."
     );
   });
 
