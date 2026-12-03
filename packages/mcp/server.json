@@ -90,5 +90,21 @@
         }
       ]
     }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.wraps.dev/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Your Wraps API key as a Bearer token: Bearer wraps_... Create one in the Wraps dashboard. A key's scopes decide what its tools may read or change.",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string",
+          "placeholder": "Bearer wraps_..."
+        }
+      ]
+    }
   ]
 }
