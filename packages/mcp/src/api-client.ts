@@ -136,7 +136,7 @@ function describeFailure(
   }
   if (status === 403) {
     if (api.source === 'hosted') {
-      return `Permission denied${tag}${messagePart}. The API key's scopes, its creator's role or the organization's plan does not allow this action. Ask an organization admin for a key with the scope this action needs, or check the plan.`;
+      return `Permission denied${tag}${messagePart}. The API key's scopes or the organization's plan does not allow this action. Ask an organization admin for a key with the scope this action needs, or check the plan.`;
     }
     return `Permission denied${tag}${messagePart}. Your role (for a wraps auth login session), your API key's scopes (for WRAPS_API_KEY) or your plan does not allow this action. Ask an organization admin to check your role or to create a key with the scope this action needs, or check your plan.`;
   }

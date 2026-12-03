@@ -7,8 +7,9 @@
 
 Four packages under the `@wraps.dev` npm namespace: `email` (SES), `sms` (End User Messaging),
 `client` (Wraps Platform API, OpenAPI-generated) and `mcp` (MCP server: SES tools over the email SDK,
-plus Wraps platform tools). Run what `.github/workflows/ci.yml` runs before committing, and update
-the package `README.md` when you add public API.
+plus Wraps platform tools, which the Wraps API also serves hosted at `https://api.wraps.dev/mcp`). Run
+what `.github/workflows/ci.yml` runs before committing, and update the package `README.md` when you add
+public API.
 
 ## Rules
 
@@ -19,6 +20,14 @@ through Wraps and nothing reports back: the `wraps-email/<version>` and `wraps-s
 user-agents only identify traffic in the user's own CloudTrail. `mcp` does the same for its SES
 tools, and also calls the Wraps API for its platform tools (`packages/mcp/src/api-client.ts`).
 `client` talks only to Wraps, with an API key, and never touches AWS.
+
+The hosted endpoint serves the API-backed tools without any AWS access: `@wraps.dev/mcp/api-tools`
+(`packages/mcp/src/api-tools.ts`) exports the hosted server builders (`createApiToolServer`, `handleHostedMcpRequest`), which build a
+server with only the API-backed tools (no AWS tools, no `estimate_cost`, none of the five agent
+approval and admin tools), and `apps/api` in the wraps repo serves it as `POST /mcp`. Stdio, the
+`wraps-mcp` command, is unchanged. A change to a tool's name, input or hosted wording reaches the hosted
+endpoint when `apps/api` takes the new `@wraps.dev/mcp`, so re-check its docs
+(`apps/website/public/llms-full.txt`) when the tool set changes.
 
 ### Credential resolution order
 
@@ -132,5 +141,7 @@ source:
 - **MCP tool inventory**: re-read `packages/mcp/src/tools/index.ts`. When the tool set changed,
   update the tool lists in `docs/using-the-sdks.md`, `packages/mcp/README.md` and the `tools` array
   in `packages/mcp/mcpb-manifest.json`.
+  `packages/mcp/server.json` also lists the hosted endpoint under `remotes`; it carries no version, so
+  a release bump leaves it alone.
 - **`@wraps.dev/client` schema**: regenerate it, and update the endpoint list in
   `packages/client/README.md` when the API added routes.

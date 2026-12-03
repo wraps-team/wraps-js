@@ -49,7 +49,7 @@ const DROPPED_CLAUSES: RegExp[] = [
 const ROLE_HINT =
   /Your role \(for a wraps auth login session\), your API key's scopes \(for WRAPS_API_KEY\) or your plan does not allow this action\. Ask an organization admin to check your role or to create a key with the scope this action needs, or check your plan\./g;
 const HOSTED_ROLE_HINT =
-  "The API key's scopes, its creator's role or the organization's plan does not allow this action. Ask an organization admin for a key with the scope this action needs, or check the plan.";
+  "The API key's scopes or the organization's plan does not allow this action. Ask an organization admin for a key with the scope this action needs, or check the plan.";
 
 /**
  * Rewrite one piece of tool text (a description or an input field description) for the hosted

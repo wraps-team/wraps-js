@@ -13,12 +13,15 @@ runtime.
 | Send transactional email, manage SES templates, read inbound mail, read send events, manage the suppression list | `@wraps.dev/email` | AWS SES (your account) |
 | Send SMS, manage phone numbers and opt-outs | `@wraps.dev/sms` | AWS End User Messaging (your account) |
 | Contacts, event tracking, broadcasts, workflow/template sync, agent mailboxes | `@wraps.dev/client` | `api.wraps.dev` |
-| Give an MCP host (Claude Code, Claude Desktop) email tools | `@wraps.dev/mcp` | AWS SES (your account) |
+| Give an MCP host (Claude Code, Claude Desktop) email tools | `@wraps.dev/mcp` | AWS SES (your account), or the Wraps API at `api.wraps.dev/mcp`, hosted |
 
-Two credential worlds, and they do not overlap:
+Two credential worlds. They mostly stay apart, but the local MCP server can use both:
 
-- `email`, `sms`, `mcp` are **BYOC** — they call AWS in the user's account with AWS credentials.
-  Nothing is proxied through Wraps.
+- `email`, `sms` and the local `mcp` server's SES tools are **BYOC** — they call AWS in the user's
+  account with AWS credentials. Nothing is proxied through Wraps. The hosted MCP endpoint
+  (`https://api.wraps.dev/mcp`) and the local server's API-backed tools are the exception: they call the
+  Wraps API. The hosted endpoint takes a `wraps_` key only. The local server's API-backed tools use a
+  `wraps_` key (`WRAPS_API_KEY`) or a `wraps auth login` session.
 - `client` uses a **Wraps API key** and never touches AWS.
 
 Sending an email needs `@wraps.dev/email`; `@wraps.dev/client` cannot send one.
@@ -172,6 +175,12 @@ Sending is off by default: `send_email` refuses unless `WRAPS_WRITE_ENABLED=true
 `WRAPS_ALLOW_FROM_OVERRIDE`, `WRAPS_ACCOUNT_ID`. Setting both `WRAPS_AGENT_ID` and
 `WRAPS_AGENT_ENFORCER_ARN` switches to enforced mode, where a customer-side Lambda decides every
 send and results come back as `sent`, `pending_approval`, or `blocked`.
+
+Hosted: Wraps also serves the API-backed tools at `https://api.wraps.dev/mcp`, with nothing to install.
+Send a Wraps API key as `Authorization: Bearer wraps_...` (a session token is refused). It has no AWS
+tools, no `estimate_cost` and none of the agent approval and admin tools, and the key's scopes and the
+organization's plan decide what a call may change. Setup and limits:
+[hosted MCP docs](https://wraps.dev/docs/mcp-reference#hosted-mcp).
 
 ## Sharp edges
 
