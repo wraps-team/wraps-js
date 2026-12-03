@@ -178,8 +178,8 @@ send and results come back as `sent`, `pending_approval`, or `blocked`.
 
 Hosted: Wraps also serves the API-backed tools at `https://api.wraps.dev/mcp`, with nothing to install.
 Send a Wraps API key as `Authorization: Bearer wraps_...` (a session token is refused). It has no AWS
-tools, no `estimate_cost` and none of the agent approval and admin tools, and the key's scopes decide
-what a call may change. Setup and limits:
+tools, no `estimate_cost` and none of the agent approval and admin tools, and the key's scopes and the
+organization's plan decide what a call may change. Setup and limits:
 [hosted MCP docs](https://wraps.dev/docs/mcp-reference#hosted-mcp).
 
 ## Sharp edges
