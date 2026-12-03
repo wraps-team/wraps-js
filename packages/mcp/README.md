@@ -11,7 +11,7 @@ Runs locally via stdio. Your AWS credentials never leave your machine.
 Wraps also runs this server's API-backed tools for you at `https://api.wraps.dev/mcp`. Nothing to install: point an MCP client at the URL and send a Wraps API key as `Authorization: Bearer wraps_...`. It has no AWS tools and no `estimate_cost`; those stay in the local server above. It also leaves out `approve_agent_approval`, `reject_agent_approval`, `create_agent`, `kill_agent` and `set_agent_policy`, so approvals stay a dashboard step. The key's scopes decide what a call may read or change, and destructive tools still need `confirm: true`. Setup, client configs and limits are in the [hosted MCP docs](https://wraps.dev/docs/mcp-reference#hosted-mcp).
 
 ```bash
-claude mcp add --transport http wraps https://api.wraps.dev/mcp --header "Authorization: Bearer $WRAPS_API_KEY"
+claude mcp add --transport http wraps-hosted https://api.wraps.dev/mcp --header "Authorization: Bearer $WRAPS_API_KEY"
 ```
 
 ## Prerequisites
