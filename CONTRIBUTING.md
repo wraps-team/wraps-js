@@ -4,7 +4,7 @@
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22+ (mise pins 24)
 - pnpm 8+
 
 ### Installation

@@ -26,7 +26,7 @@ no I/O.
 pnpm add @wraps.dev/client
 ```
 
-Node 20+. Ships dual CJS + ESM builds.
+Node 22+. Ships dual CJS + ESM builds.
 
 ## Authentication
 
