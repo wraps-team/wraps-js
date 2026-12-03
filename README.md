@@ -83,7 +83,7 @@ Auto-generated types from OpenAPI, workflow definitions, and brand kit configura
 
 ### [@wraps.dev/mcp](./packages/mcp) — MCP server for Amazon SES
 
-A Model Context Protocol server that lets AI agents send email from your own AWS account and inspect it. It runs locally over stdio, built on the official MCP TypeScript SDK, and reads AWS credentials from your environment.
+A Model Context Protocol server that lets AI agents send email from your own AWS account and inspect it. The local server runs over stdio, built on the official MCP TypeScript SDK, and reads AWS credentials from your environment. Wraps also hosts its API-backed tools at `https://api.wraps.dev/mcp`: nothing to install, no AWS credentials, a Wraps API key as `Authorization: Bearer wraps_...` ([hosted setup](./packages/mcp#hosted)).
 
 ```json
 {
@@ -97,7 +97,7 @@ A Model Context Protocol server that lets AI agents send email from your own AWS
 }
 ```
 
-Tools: `send_email` (off unless `WRAPS_WRITE_ENABLED=true`), `verify_domain_status`, `list_suppressions`, `get_setup_status`, and `estimate_cost` work on any SES account. `list_recent_sends` and `get_email_event_log` read send history from a Wraps deploy. Also runs from the [Dockerfile](./Dockerfile) at the repo root: `docker build -t wraps-mcp . && docker run -i --rm -e AWS_REGION wraps-mcp`. [MCP docs →](https://wraps.dev/docs/mcp-reference)
+Local SES tools: `send_email` (off unless `WRAPS_WRITE_ENABLED=true`), `verify_domain_status`, `list_suppressions`, `get_setup_status`, and `estimate_cost` work on any SES account. `list_recent_sends` and `get_email_event_log` read send history from a Wraps deploy. Hosted tools: contacts, segments, topics, templates, broadcasts, custom events, workflows, inbound email, brand kits, adding and removing suppressions, metrics and account health; the key's scopes decide what a call may change, and destructive tools need `confirm: true`. Also runs from the [Dockerfile](./Dockerfile) at the repo root: `docker build -t wraps-mcp . && docker run -i --rm -e AWS_REGION wraps-mcp`. [MCP docs →](https://wraps.dev/docs/mcp-reference)
 
 ## Documentation
 
