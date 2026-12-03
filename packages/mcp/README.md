@@ -263,6 +263,10 @@ with a reason, and neither consumes a rate-limit slot.
 Requires an enforcer Lambda built from `@wraps/core` 2026-08-28 or later; against an older
 enforcer the fields are ignored rather than erroring.
 
+## Programmatic use
+
+`@wraps.dev/mcp/api-tools` exports the Wraps API tools for embedding in your own server. `createApiToolServer(target)` returns an `McpServer` with the API-backed tools for one caller (no AWS tools, and none that approve or reject sends or create, kill or set policy for agents; the read-only `list_agents` and `list_agent_approvals` stay), and `handleHostedMcpRequest(request, target, { fetch, parsedBody })` answers one stateless Streamable HTTP request with a Web Standard `Response`. `target` is `{ token, tokenType, apiBase, orgId?, source: 'hosted' }`. Pass `fetch` to call an API in-process. This is what the hosted Wraps MCP endpoint uses; the `wraps-mcp` command is unchanged.
+
 ## License
 
 MIT

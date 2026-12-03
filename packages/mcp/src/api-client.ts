@@ -1,7 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { ToolError } from './config.ts';
+import { packageVersion } from './version.ts';
 import type { WrapsApiTarget } from './wraps-auth.ts';
 
 /**
@@ -51,22 +49,6 @@ export function errorResult(text: string): ToolError {
   return { isError: true, content: [{ type: 'text', text }] };
 }
 
-let cachedVersion: string | undefined;
-
-/** The version in `packages/mcp/package.json`, read the same way `server.ts` does. */
-function packageVersion(): string {
-  if (cachedVersion === undefined) {
-    try {
-      const pkgPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
-      const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8')) as { version?: unknown };
-      cachedVersion = typeof pkg.version === 'string' ? pkg.version : '0.0.0';
-    } catch {
-      cachedVersion = '0.0.0';
-    }
-  }
-  return cachedVersion;
-}
-
 const NOT_JSON = Symbol('not-json');
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -95,6 +77,14 @@ function timeoutFailure(req: ApiRequest): ApiResult<never> {
 }
 
 function networkFailure(api: WrapsApiTarget, req: ApiRequest): ApiResult<never> {
+  if (api.source === 'hosted') {
+    return {
+      ok: false,
+      error: errorResult(
+        `Could not reach the Wraps API for ${req.method} ${req.path}. Retry in a moment; if it keeps happening, the API may be degraded.`
+      ),
+    };
+  }
   return {
     ok: false,
     error: errorResult(
@@ -135,6 +125,9 @@ function describeFailure(
   const messagePart = message ? `: ${message}` : '';
 
   if (status === 401) {
+    if (api.source === 'hosted') {
+      return `The API key used to connect was rejected (revoked, expired or from another environment). Reconnect with a current key.`;
+    }
     if (api.source === 'env') {
       return `Wraps rejected the API key in WRAPS_API_KEY${tag}. Check that WRAPS_API_KEY is current (it may be revoked or from another environment), then restart the MCP server.`;
     }
@@ -142,6 +135,9 @@ function describeFailure(
     return `Your Wraps session is missing, expired, or was revoked${tag}. Run \`${login}\`, then restart the MCP server.`;
   }
   if (status === 403) {
+    if (api.source === 'hosted') {
+      return `Permission denied${tag}${messagePart}. The API key's scopes, its creator's role or the organization's plan does not allow this action. Ask an organization admin for a key with the scope this action needs, or check the plan.`;
+    }
     return `Permission denied${tag}${messagePart}. Your role (for a wraps auth login session), your API key's scopes (for WRAPS_API_KEY) or your plan does not allow this action. Ask an organization admin to check your role or to create a key with the scope this action needs, or check your plan.`;
   }
   if (status === 404) {
@@ -177,6 +173,14 @@ export async function apiRequest<T = unknown>(
   try {
     url = buildUrl(api, req);
   } catch {
+    if (api.source === 'hosted') {
+      return {
+        ok: false,
+        error: errorResult(
+          'The Wraps API base URL is not a valid URL. This is a server configuration problem; report it to Wraps support.'
+        ),
+      };
+    }
     return {
       ok: false,
       error: errorResult(
@@ -204,7 +208,7 @@ export async function apiRequest<T = unknown>(
   let response: Response;
   let text: string;
   try {
-    response = await fetch(url, {
+    response = await (api.fetch ?? fetch)(url, {
       method: req.method,
       headers,
       body,
@@ -226,6 +230,14 @@ export async function apiRequest<T = unknown>(
 
   if (response.ok) {
     if (parsed === NOT_JSON) {
+      if (api.source === 'hosted') {
+        return {
+          ok: false,
+          error: errorResult(
+            `The Wraps API answered ${req.method} ${req.path} with a body that is not JSON (HTTP ${response.status}). Retry later; if it persists, report it to Wraps support.`
+          ),
+        };
+      }
       return {
         ok: false,
         error: errorResult(

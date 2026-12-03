@@ -31,11 +31,12 @@ interface AuthConfig {
  * - `env`: the credential is `WRAPS_API_KEY`.
  * - `cli-session`: the SaaS session saved by `wraps auth login`.
  * - `cli-selfhost`: the active self-hosted session saved by `wraps selfhost login`.
+ * - `hosted`: the hosted MCP endpoint, which builds a target per request from the caller's key.
  *
  * It names where the credential came from. `apiBase` names the plane. The two can differ:
  * `WRAPS_API_KEY` with an active self-hosted pointer is `source: 'env'` on the self-hosted plane.
  */
-export type WrapsApiCredentialSource = 'env' | 'cli-session' | 'cli-selfhost';
+export type WrapsApiCredentialSource = 'env' | 'cli-session' | 'cli-selfhost' | 'hosted';
 
 export interface WrapsApiTarget {
   token: string;
@@ -45,6 +46,11 @@ export interface WrapsApiTarget {
   /** From `WRAPS_ORG_ID`. Sent as `x-organization-id` when set. */
   orgId?: string;
   source: WrapsApiCredentialSource;
+  /**
+   * The `fetch` used for API calls. In-process and test use; default global fetch.
+   * It is never serialized: no code path may put a target into a result.
+   */
+  fetch?: typeof fetch;
 }
 
 /**

@@ -126,8 +126,9 @@ source:
 - **`SendEmailParams` union** (`packages/email/src/types.ts`): a body-less send and an `html` plus
   `react` send are both compile errors against the built type declarations.
 - **User-agent version**: the built bundle carries the real version, not `0.0.0-dev`; the
-  build-time `define` in the email and sms tsup configs sets it. mcp reads its `package.json` at
-  runtime (`packages/mcp/src/server.ts:12`, `packages/mcp/src/api-client.ts:60`).
+  build-time `define` in the email, sms and mcp tsup configs sets it. mcp's
+  `packages/mcp/src/version.ts` falls back to reading `package.json` only when the sources run
+  without the build (vitest).
 - **MCP tool inventory**: re-read `packages/mcp/src/tools/index.ts`. When the tool set changed,
   update the tool lists in `docs/using-the-sdks.md`, `packages/mcp/README.md` and the `tools` array
   in `packages/mcp/mcpb-manifest.json`.
