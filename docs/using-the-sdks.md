@@ -15,12 +15,13 @@ runtime.
 | Contacts, event tracking, broadcasts, workflow/template sync, agent mailboxes | `@wraps.dev/client` | `api.wraps.dev` |
 | Give an MCP host (Claude Code, Claude Desktop) email tools | `@wraps.dev/mcp` | AWS SES (your account), or the Wraps API at `api.wraps.dev/mcp`, hosted |
 
-Two credential worlds, and they do not overlap:
+Two credential worlds. They mostly stay apart, but the local MCP server can use both:
 
 - `email`, `sms` and the local `mcp` server's SES tools are **BYOC** — they call AWS in the user's
   account with AWS credentials. Nothing is proxied through Wraps. The hosted MCP endpoint
   (`https://api.wraps.dev/mcp`) and the local server's API-backed tools are the exception: they call the
-  Wraps API with a `wraps_` key.
+  Wraps API. The hosted endpoint takes a `wraps_` key only. The local server's API-backed tools use a
+  `wraps_` key (`WRAPS_API_KEY`) or a `wraps auth login` session.
 - `client` uses a **Wraps API key** and never touches AWS.
 
 Sending an email needs `@wraps.dev/email`; `@wraps.dev/client` cannot send one.
