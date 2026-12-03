@@ -839,7 +839,7 @@ Main client class for sending emails via AWS SES.
 
 ## Requirements
 
-- Node.js 20+ (LTS)
+- Node.js 22+ (LTS)
 - AWS SES configured in your AWS account
 - Verified sender email addresses in SES
 

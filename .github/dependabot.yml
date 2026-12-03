@@ -38,7 +38,7 @@ updates:
           - "vitest"
           - "@vitest/*"
     ignore:
-      # These SDKs declare engines node >=20. Typechecking against a newer
+      # These SDKs declare engines node >=22. Typechecking against a newer
       # @types/node lets tsc accept APIs that do not exist on the oldest
       # runtime we support, so major bumps here are a deliberate decision.
       - dependency-name: "@types/node"
