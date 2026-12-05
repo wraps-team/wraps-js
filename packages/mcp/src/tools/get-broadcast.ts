@@ -54,7 +54,7 @@ interface ApiBroadcast {
   bounced: number;
   complained: number;
   suppressed: number;
-  skipped: number;
+  skipped?: number;
   startedAt: string | null;
   completedAt: string | null;
   createdAt: string;
@@ -100,7 +100,7 @@ export function registerGetBroadcast(server: McpServer, config: MCPConfig): void
           bounced: b.bounced,
           complained: b.complained,
           suppressed: b.suppressed,
-          skipped: b.skipped,
+          skipped: b.skipped ?? 0,
           startedAt: b.startedAt,
           completedAt: b.completedAt,
           createdAt: b.createdAt,

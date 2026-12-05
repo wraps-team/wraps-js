@@ -57,7 +57,7 @@ claude mcp add --transport http wraps-hosted https://api.wraps.dev/mcp --header 
 | `update_topic` | Change a subscription topic's name, slug, description, public flag or double opt-in setting. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
 | `delete_topic` | Permanently delete a subscription topic and every subscription to it. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` and `confirm: true` |
 | `list_templates` | List the Wraps email and SMS templates in your organization. | Yes (API key or `wraps auth login`) | No |
-| `get_template` | Get one Wraps template by id: its metadata, status, variables, variableSchema (which variables are required: a broadcast or workflow send missing one is skipped), and by default its React Email source, compiled HTML, and compiled text. | Yes (API key or `wraps auth login`) | No |
+| `get_template` | Get one Wraps template by id: its metadata, status, variables, variableSchema (each variable and whether it is required), and by default its React Email source, compiled HTML, and compiled text. | Yes (API key or `wraps auth login`) | No |
 | `create_template` | Create a new Wraps email or SMS template as a DRAFT. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
 | `update_template` | Change an existing Wraps template. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
 | `duplicate_template` | Copy an existing Wraps template to start a variant. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |

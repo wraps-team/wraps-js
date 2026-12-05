@@ -81,6 +81,17 @@ describe('get_template', () => {
     expect(api.calls).toHaveLength(1);
   });
 
+  it('returns variableSchema null when an older API omits the field', async () => {
+    const { variableSchema: _vs, ...older } = DETAIL;
+    mockApi([{ method: 'GET', path: `/v1/templates/${TEMPLATE_ID}`, body: older }]);
+    const client = await connectTool(registerGetTemplate, makeApiConfig());
+
+    const result = await client.callTool({ name: 'get_template', arguments: { id: TEMPLATE_ID } });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toHaveProperty('variableSchema', null);
+  });
+
   it('sends source=false and returns no source fields when asked to omit them', async () => {
     const { source: _source, compiledHtml: _html, compiledText: _text, ...withoutSource } = DETAIL;
     const api = mockApi([

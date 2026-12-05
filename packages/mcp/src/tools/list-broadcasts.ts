@@ -85,7 +85,7 @@ interface ApiBroadcastRow {
   complained: number;
   suppressed: number;
   failed: number;
-  skipped: number;
+  skipped?: number;
   scheduledFor: string | null;
   startedAt: string | null;
   completedAt: string | null;
@@ -151,7 +151,7 @@ export function registerListBroadcasts(server: McpServer, config: MCPConfig): vo
         complained: row.complained,
         suppressed: row.suppressed,
         failed: row.failed,
-        skipped: row.skipped,
+        skipped: row.skipped ?? 0,
         scheduledFor: row.scheduledFor,
         startedAt: row.startedAt,
         completedAt: row.completedAt,

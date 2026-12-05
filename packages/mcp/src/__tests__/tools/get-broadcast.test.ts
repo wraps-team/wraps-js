@@ -76,6 +76,20 @@ describe('get_broadcast', () => {
     expect(api.calls[0].headers.authorization).toBe('Bearer test-token-not-real');
   });
 
+  it('returns skipped 0 when an older API omits the field', async () => {
+    const { skipped: _skipped, ...older } = BROADCAST;
+    mockApi([{ method: 'GET', path: '/v1/batch/bcs_1', body: older }]);
+    client = await connectTool(registerGetBroadcast, makeApiConfig());
+
+    const result = (await client.callTool({
+      name: 'get_broadcast',
+      arguments: { id: 'bcs_1' },
+    })) as ToolResult;
+
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent).toHaveProperty('skipped', 0);
+  });
+
   it('maps a 404 from the API to a not-found tool error that says what to check', async () => {
     const api = mockApi([
       {

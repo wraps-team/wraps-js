@@ -149,6 +149,27 @@ describe('list_broadcasts', () => {
     expect(api.calls[0].headers.authorization).toBe('Bearer test-token-not-real');
   });
 
+  it('returns skipped 0 for each row when an older API omits the field', async () => {
+    const { skipped: _skipped, ...older } = BROADCAST_A;
+    mockApi([
+      {
+        method: 'GET',
+        path: '/v1/batch',
+        query: { page: '1', pageSize: '20' },
+        body: { data: [older], page: 1, pageSize: 20, total: 1 },
+      },
+    ]);
+    client = await connectTool(registerListBroadcasts, makeApiConfig());
+
+    const result = (await client.callTool({
+      name: 'list_broadcasts',
+      arguments: {},
+    })) as ToolResult;
+
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent).toMatchObject({ broadcasts: [{ id: 'bcs_1', skipped: 0 }] });
+  });
+
   it('continues pagination: the page and filters are passed through and hasMore turns false on the last page', async () => {
     const api = mockApi([
       {

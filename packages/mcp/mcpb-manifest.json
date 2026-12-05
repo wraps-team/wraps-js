@@ -199,7 +199,7 @@
     },
     {
       "name": "get_template",
-      "description": "Get one Wraps template by id: its metadata, status, variables, variableSchema (which variables are required: a broadcast or workflow send missing one is skipped), and by default its React Email source, compiled HTML, and compiled text."
+      "description": "Get one Wraps template by id: its metadata, status, variables, variableSchema (each variable and whether it is required), and by default its React Email source, compiled HTML, and compiled text."
     },
     {
       "name": "create_template",

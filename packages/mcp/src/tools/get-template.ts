@@ -7,7 +7,7 @@ import { requireApi } from '../config.ts';
 type TemplateVariable = {
   name: string;
   sesName: string;
-  type: 'string' | 'number' | 'boolean' | 'unknown';
+  type: string;
   required: boolean;
   example?: string | number | boolean;
   fallback?: string;
@@ -34,7 +34,7 @@ type TemplateDetail = {
   source?: string | null;
   compiledHtml?: string | null;
   compiledText?: string | null;
-  variableSchema: TemplateVariable[] | null;
+  variableSchema?: TemplateVariable[] | null;
 };
 
 const GetTemplateInputSchema = {
@@ -54,11 +54,13 @@ const GetTemplateInputSchema = {
 const TemplateVariableSchema = z.object({
   name: z.string().describe('The variable as the template names it, e.g. contact.firstName.'),
   sesName: z.string().describe('The flattened key SES renders it from, e.g. contactFirstName.'),
-  type: z.enum(['string', 'number', 'boolean', 'unknown']),
+  type: z
+    .string()
+    .describe('string, number, boolean or unknown today; treat any other value as unknown.'),
   required: z
     .boolean()
     .describe(
-      'True when a broadcast or workflow send with no value for it is skipped instead of sent.'
+      'True when the template needs a value for this variable. A broadcast or workflow send that has no value for a required variable used in the published HTML, with no fallback, is skipped instead of sent.'
     ),
   example: z
     .union([z.string(), z.number(), z.boolean()])
@@ -67,7 +69,7 @@ const TemplateVariableSchema = z.object({
   fallback: z
     .string()
     .optional()
-    .describe('The |fallback default on its first occurrence, if any.'),
+    .describe('The |fallback default on its first occurrence, if any, HTML-escaped.'),
   label: z
     .string()
     .optional()
@@ -124,7 +126,7 @@ export function registerGetTemplate(server: McpServer, config: MCPConfig): void 
     'get_template',
     {
       description:
-        'Get one Wraps template by id: its metadata, status, variables, variableSchema (which variables are required: a broadcast or workflow send missing one is skipped), and by default its React Email source, compiled HTML, and compiled text. Use it after list_templates, or to read a template before update_template or publish_template. Returns a single record, not a page, so there is no pagination. Truncation: the record is not truncated, and source, compiledHtml, and compiledText come back in full unless you pass source=false to leave them out. A 404 means no template with that id exists in this organization.',
+        'Get one Wraps template by id: its metadata, status, variables, variableSchema (each variable and whether it is required), and by default its React Email source, compiled HTML, and compiled text. Use it after list_templates, or to read a template before update_template or publish_template. Returns a single record, not a page, so there is no pagination. Truncation: the record is not truncated, and source, compiledHtml, and compiledText come back in full unless you pass source=false to leave them out. A 404 means no template with that id exists in this organization.',
       inputSchema: GetTemplateInputSchema,
       outputSchema: GetTemplateOutputSchema,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -147,6 +149,7 @@ export function registerGetTemplate(server: McpServer, config: MCPConfig): void 
       const template = res.data;
       return textResult(`Template "${template.name}" (${template.status}, ${template.channel}).`, {
         ...template,
+        variableSchema: template.variableSchema ?? null,
       });
     }
   );
