@@ -85,6 +85,7 @@ const TEMPLATE = {
   sourceHash: null,
   variables: [],
   lastEditedFrom: null,
+  variableSchema: null,
 };
 
 function target(fetchImpl?: typeof fetch): WrapsApiTarget {

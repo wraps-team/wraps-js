@@ -29,6 +29,11 @@ const GetBroadcastOutputSchema = {
   bounced: z.number(),
   complained: z.number(),
   suppressed: z.number(),
+  skipped: z
+    .number()
+    .describe(
+      "Recipients skipped because the template's required variables were missing for them."
+    ),
   startedAt: z.string().nullable(),
   completedAt: z.string().nullable(),
   createdAt: z.string(),
@@ -49,6 +54,7 @@ interface ApiBroadcast {
   bounced: number;
   complained: number;
   suppressed: number;
+  skipped: number;
   startedAt: string | null;
   completedAt: string | null;
   createdAt: string;
@@ -94,6 +100,7 @@ export function registerGetBroadcast(server: McpServer, config: MCPConfig): void
           bounced: b.bounced,
           complained: b.complained,
           suppressed: b.suppressed,
+          skipped: b.skipped,
           startedAt: b.startedAt,
           completedAt: b.completedAt,
           createdAt: b.createdAt,

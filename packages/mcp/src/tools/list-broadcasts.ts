@@ -46,6 +46,11 @@ const BroadcastSummarySchema = z.object({
   complained: z.number(),
   suppressed: z.number(),
   failed: z.number(),
+  skipped: z
+    .number()
+    .describe(
+      "Recipients skipped because the template's required variables were missing for them."
+    ),
   scheduledFor: z.string().nullable(),
   startedAt: z.string().nullable(),
   completedAt: z.string().nullable(),
@@ -80,6 +85,7 @@ interface ApiBroadcastRow {
   complained: number;
   suppressed: number;
   failed: number;
+  skipped: number;
   scheduledFor: string | null;
   startedAt: string | null;
   completedAt: string | null;
@@ -145,6 +151,7 @@ export function registerListBroadcasts(server: McpServer, config: MCPConfig): vo
         complained: row.complained,
         suppressed: row.suppressed,
         failed: row.failed,
+        skipped: row.skipped,
         scheduledFor: row.scheduledFor,
         startedAt: row.startedAt,
         completedAt: row.completedAt,

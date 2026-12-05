@@ -22,10 +22,11 @@ const ListBroadcastRecipientsInputSchema = {
       'suppressed',
       'failed',
       'opted_out',
+      'skipped',
     ])
     .optional()
     .describe(
-      'Only recipients with this outcome. Use failed, bounced or suppressed to find problems.'
+      'Only recipients with this outcome. Use failed, bounced, suppressed or skipped to find problems. skipped means the template had a required variable the recipient had no value for, so nothing was sent.'
     ),
   limit: z
     .number()
@@ -88,7 +89,7 @@ export function registerListBroadcastRecipients(server: McpServer, config: MCPCo
     'list_broadcast_recipients',
     {
       description:
-        'List the per-recipient outcome of one broadcast: who was sent to, and whether each send was delivered, bounced, suppressed or failed, with the error reason. Use it to find out why specific recipients did not get a broadcast. Pagination: results are paginated with offset and limit (default 50, max 1000 per page). Read hasMore; when it is true, call again with offset = offset + limit. Truncation: each page is capped at limit, so one page is not proof that a recipient is absent; check hasMore. Filter by status to narrow the list.',
+        'List the per-recipient outcome of one broadcast: who was sent to, and whether each send was delivered, bounced, suppressed, skipped (a required template variable was missing) or failed, with the error reason. Use it to find out why specific recipients did not get a broadcast. Pagination: results are paginated with offset and limit (default 50, max 1000 per page). Read hasMore; when it is true, call again with offset = offset + limit. Truncation: each page is capped at limit, so one page is not proof that a recipient is absent; check hasMore. Filter by status to narrow the list.',
       inputSchema: ListBroadcastRecipientsInputSchema,
       outputSchema: ListBroadcastRecipientsOutputSchema,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
