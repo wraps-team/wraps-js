@@ -689,7 +689,7 @@ export interface paths {
         put?: never;
         /**
          * Create an API key
-         * @description Creates an API key for the organization and returns the full secret once, in secretKey. Only the hash is stored. Requires a dashboard or device-login session; API keys cannot call this route.
+         * @description Creates an API key for the organization and returns the full secret once, in secretKey. Only the hash is stored. Requires a dashboard or device-login session; API keys cannot call this route. The session must have signed in within the last 10 minutes; otherwise the route returns 403 with error REAUTH_REQUIRED.
          */
         post: operations["postV1Api-keys"];
         delete?: never;
@@ -7137,12 +7137,15 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
                     };
                     "multipart/form-data": {
                         error: string;
+                        message?: string;
                     };
                     "text/plain": {
                         error: string;
+                        message?: string;
                     };
                 };
             };
