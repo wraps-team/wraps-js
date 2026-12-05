@@ -199,7 +199,7 @@
     },
     {
       "name": "get_template",
-      "description": "Get one Wraps template by id: its metadata, status, variables, and by default its React Email source, compiled HTML, and compiled text."
+      "description": "Get one Wraps template by id: its metadata, status, variables, variableSchema (each variable and whether it is required), and by default its React Email source, compiled HTML, and compiled text."
     },
     {
       "name": "create_template",
@@ -231,7 +231,7 @@
     },
     {
       "name": "list_broadcast_recipients",
-      "description": "List the per-recipient outcome of one broadcast: who was sent to, and whether each send was delivered, bounced, suppressed or failed, with the error reason."
+      "description": "List the per-recipient outcome of one broadcast: who was sent to, and whether each send was delivered, bounced, suppressed, skipped (a required template variable was missing) or failed, with the error reason."
     },
     {
       "name": "get_broadcast_clicks",

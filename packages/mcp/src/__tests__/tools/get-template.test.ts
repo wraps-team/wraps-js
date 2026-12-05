@@ -23,6 +23,18 @@ const DETAIL = {
   source: 'export default function Welcome() { return null; }',
   compiledHtml: '<html>welcome</html>',
   compiledText: 'welcome',
+  variableSchema: [
+    { name: 'firstName', sesName: 'firstName', type: 'string', required: true },
+    {
+      name: 'plan',
+      sesName: 'plan',
+      type: 'unknown',
+      required: false,
+      example: 'pro',
+      fallback: 'free',
+      label: 'Plan',
+    },
+  ],
 };
 
 describe('get_template', () => {
@@ -41,6 +53,43 @@ describe('get_template', () => {
     expect(api.calls[0].method).toBe('GET');
     expect(api.calls[0].path).toBe(`/v1/templates/${TEMPLATE_ID}`);
     expect(api.calls[0].query).toEqual({});
+  });
+
+  it('declares variableSchema, including null for an unknown schema, in its output schema', async () => {
+    const api = mockApi([
+      {
+        method: 'GET',
+        path: `/v1/templates/${TEMPLATE_ID}`,
+        body: { ...DETAIL, variableSchema: null },
+      },
+    ]);
+    const client = await connectTool(registerGetTemplate, makeApiConfig());
+
+    const { tools } = await client.listTools();
+    const schema = tools.find((t) => t.name === 'get_template')?.outputSchema as {
+      properties: Record<string, { anyOf?: { type?: string; items?: { properties?: object } }[] }>;
+    };
+    expect(schema.properties).toHaveProperty('variableSchema');
+    const array = schema.properties.variableSchema.anyOf?.find((a) => a.type === 'array');
+    expect(Object.keys(array?.items?.properties ?? {}).sort()).toEqual(
+      ['example', 'fallback', 'label', 'name', 'required', 'sesName', 'type'].sort()
+    );
+
+    const result = await client.callTool({ name: 'get_template', arguments: { id: TEMPLATE_ID } });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toHaveProperty('variableSchema', null);
+    expect(api.calls).toHaveLength(1);
+  });
+
+  it('returns variableSchema null when an older API omits the field', async () => {
+    const { variableSchema: _vs, ...older } = DETAIL;
+    mockApi([{ method: 'GET', path: `/v1/templates/${TEMPLATE_ID}`, body: older }]);
+    const client = await connectTool(registerGetTemplate, makeApiConfig());
+
+    const result = await client.callTool({ name: 'get_template', arguments: { id: TEMPLATE_ID } });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toHaveProperty('variableSchema', null);
   });
 
   it('sends source=false and returns no source fields when asked to omit them', async () => {

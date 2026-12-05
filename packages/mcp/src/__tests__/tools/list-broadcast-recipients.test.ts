@@ -92,6 +92,37 @@ describe('list_broadcast_recipients', () => {
     expect(api.calls[0].headers.authorization).toBe('Bearer test-token-not-real');
   });
 
+  it('accepts the skipped status filter and returns skipped recipients', async () => {
+    const skipped = {
+      ...RECIPIENT_A,
+      id: 'rcp_3',
+      status: 'skipped',
+      bounceType: null,
+      bounceSubType: null,
+    };
+    const api = mockApi([
+      {
+        method: 'GET',
+        path: '/v1/batch/bcs_1/recipients',
+        query: { status: 'skipped', limit: '50', offset: '0' },
+        body: { data: [skipped], limit: 50, offset: 0, total: 1 },
+      },
+    ]);
+    client = await connectTool(registerListBroadcastRecipients, makeApiConfig());
+
+    const result = (await client.callTool({
+      name: 'list_broadcast_recipients',
+      arguments: { id: 'bcs_1', status: 'skipped' },
+    })) as ToolResult;
+
+    expect(result.isError).toBeUndefined();
+    expect(api.calls[0].query).toEqual({ status: 'skipped', limit: '50', offset: '0' });
+    expect(result.structuredContent).toMatchObject({
+      recipients: [{ id: 'rcp_3', status: 'skipped' }],
+      total: 1,
+    });
+  });
+
   it('continues pagination: offset is passed through and hasMore turns false on the last page', async () => {
     const api = mockApi([
       {

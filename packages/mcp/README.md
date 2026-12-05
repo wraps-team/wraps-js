@@ -57,7 +57,7 @@ claude mcp add --transport http wraps-hosted https://api.wraps.dev/mcp --header 
 | `update_topic` | Change a subscription topic's name, slug, description, public flag or double opt-in setting. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
 | `delete_topic` | Permanently delete a subscription topic and every subscription to it. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` and `confirm: true` |
 | `list_templates` | List the Wraps email and SMS templates in your organization. | Yes (API key or `wraps auth login`) | No |
-| `get_template` | Get one Wraps template by id: its metadata, status, variables, and by default its React Email source, compiled HTML, and compiled text. | Yes (API key or `wraps auth login`) | No |
+| `get_template` | Get one Wraps template by id: its metadata, status, variables, variableSchema (each variable and whether it is required), and by default its React Email source, compiled HTML, and compiled text. | Yes (API key or `wraps auth login`) | No |
 | `create_template` | Create a new Wraps email or SMS template as a DRAFT. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
 | `update_template` | Change an existing Wraps template. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
 | `duplicate_template` | Copy an existing Wraps template to start a variant. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
@@ -65,7 +65,7 @@ claude mcp add --transport http wraps-hosted https://api.wraps.dev/mcp --header 
 | `delete_template` | Permanently delete up to 100 Wraps templates with their versions, and their published SES copies where no other template uses the same SES name. Refused with 409 (nothing deleted) while a draft, scheduled, queued or processing broadcast, or an enabled workflow, uses one. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` and `confirm: true` |
 | `list_broadcasts` | List broadcasts (email or SMS batch sends) for your organization, with their status and delivery counts. | Yes (API key or `wraps auth login`) | No |
 | `get_broadcast` | Get the status and delivery counts of ONE broadcast by id. | Yes (API key or `wraps auth login`) | No |
-| `list_broadcast_recipients` | List the per-recipient outcome of one broadcast: who was sent to, and whether each send was delivered, bounced, suppressed or failed, with the error reason. | Yes (API key or `wraps auth login`) | No |
+| `list_broadcast_recipients` | List the per-recipient outcome of one broadcast: who was sent to, and whether each send was delivered, bounced, suppressed, skipped (a required template variable was missing) or failed, with the error reason. | Yes (API key or `wraps auth login`) | No |
 | `get_broadcast_clicks` | Get the link-click breakdown for ONE broadcast: which URLs were clicked and how often, plus the unsubscribe click count. | Yes (API key or `wraps auth login`) | No |
 | `create_broadcast` | Create a NEW broadcast as a draft. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
 | `update_broadcast` | Edit a DRAFT or a SCHEDULED broadcast: its content, sender, audience, template, AWS account or send time. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
