@@ -1249,7 +1249,7 @@ export interface paths {
         put?: never;
         /**
          * Create a template
-         * @description Creates a DRAFT template. The API does not compile TSX — pass compiledHtml/compiledText if you have them, or publish will refuse the template until it's compiled. Always created as react-email format.
+         * @description Creates a DRAFT template, always in react-email format. The API compiles the source with the template engine when it can; pass compiledHtml/compiledText for templates that import files the server doesn't have. Publish refuses a template with no compiledHtml.
          */
         post: operations["postV1Templates"];
         /**
@@ -1285,7 +1285,7 @@ export interface paths {
         head?: never;
         /**
          * Update a template
-         * @description Partial update, org-scoped. Last-write-wins unless ifUnmodifiedSince is sent. When source changes, a new templateVersion row is written (skipped if the source is unchanged from the latest version).
+         * @description Partial update, org-scoped. Last-write-wins unless ifMatch (the sourceHash you last read) or ifUnmodifiedSince is sent. When source changes, a new templateVersion row is written (skipped if the source is unchanged from the latest version). The API compiles the source with the template engine when it can; pass compiledHtml/compiledText for templates that import files the server doesn't have.
          */
         patch: operations["patchV1TemplatesById"];
         trace?: never;
@@ -1301,7 +1301,7 @@ export interface paths {
         put?: never;
         /**
          * Publish a template to SES
-         * @description Creates or updates the SES email template for this template's compiledHtml/compiledText, then marks it PUBLISHED. Requires compiledHtml — the API does not compile TSX, so provide it via PATCH first if it isn't already set.
+         * @description Creates or updates the SES email template for this template's compiledHtml/compiledText, then marks it PUBLISHED. Requires compiledHtml. The API compiles the source with the template engine when it can; pass compiledHtml/compiledText for templates that import files the server doesn't have.
          */
         post: operations["postV1TemplatesByIdPublish"];
         delete?: never;
@@ -1321,7 +1321,7 @@ export interface paths {
         put?: never;
         /**
          * Duplicate a template
-         * @description Copies name (with " (Copy)" appended), content, and channel/previewText (the dashboard's duplicate route omits these two — fixed here). slug, sesTemplateName, and publishedAt are never copied; the duplicate is always a DRAFT.
+         * @description Copies name (with " (Copy)" appended), content, and channel/previewText (the dashboard's duplicate route omits these two — fixed here). slug, sesTemplateName, and publishedAt are never copied; the duplicate is always a DRAFT. The API compiles the source with the template engine when it can; pass compiledHtml/compiledText for templates that import files the server doesn't have.
          */
         post: operations["postV1TemplatesByIdDuplicate"];
         delete?: never;
@@ -2602,7 +2602,7 @@ export interface operations {
     getV1EmailLogs: {
         parameters: {
             query?: {
-                status?: "sent" | "delivered" | "opened" | "clicked" | "bounced" | "complained" | "suppressed" | "failed" | "queued" | "pending" | "opted_out";
+                status?: "sent" | "delivered" | "opened" | "clicked" | "bounced" | "complained" | "suppressed" | "failed" | "queued" | "pending" | "opted_out" | "skipped";
                 limit?: number;
                 cursor?: string;
             };
@@ -5143,6 +5143,8 @@ export interface operations {
                             complained: number;
                             suppressed: number;
                             failed: number;
+                            /** @description Recipients skipped because the template's required variables were missing for them. Derived from per-recipient rows; 0 for broadcasts that predate them. */
+                            skipped: number;
                             scheduledFor: string | null;
                             startedAt: string | null;
                             completedAt: string | null;
@@ -5178,6 +5180,8 @@ export interface operations {
                             complained: number;
                             suppressed: number;
                             failed: number;
+                            /** @description Recipients skipped because the template's required variables were missing for them. Derived from per-recipient rows; 0 for broadcasts that predate them. */
+                            skipped: number;
                             scheduledFor: string | null;
                             startedAt: string | null;
                             completedAt: string | null;
@@ -5213,6 +5217,8 @@ export interface operations {
                             complained: number;
                             suppressed: number;
                             failed: number;
+                            /** @description Recipients skipped because the template's required variables were missing for them. Derived from per-recipient rows; 0 for broadcasts that predate them. */
+                            skipped: number;
                             scheduledFor: string | null;
                             startedAt: string | null;
                             completedAt: string | null;
@@ -5543,6 +5549,8 @@ export interface operations {
                         sent: number;
                         delivered: number;
                         failed: number;
+                        /** @description Recipients skipped because the template's required variables were missing for them. Derived from per-recipient rows; 0 for broadcasts that predate them. */
+                        skipped: number;
                         opened: number;
                         clicked: number;
                         bounced: number;
@@ -5562,6 +5570,8 @@ export interface operations {
                         sent: number;
                         delivered: number;
                         failed: number;
+                        /** @description Recipients skipped because the template's required variables were missing for them. Derived from per-recipient rows; 0 for broadcasts that predate them. */
+                        skipped: number;
                         opened: number;
                         clicked: number;
                         bounced: number;
@@ -5581,6 +5591,8 @@ export interface operations {
                         sent: number;
                         delivered: number;
                         failed: number;
+                        /** @description Recipients skipped because the template's required variables were missing for them. Derived from per-recipient rows; 0 for broadcasts that predate them. */
+                        skipped: number;
                         opened: number;
                         clicked: number;
                         bounced: number;
@@ -5913,7 +5925,7 @@ export interface operations {
     getV1BatchByIdRecipients: {
         parameters: {
             query?: {
-                status?: "pending" | "queued" | "sent" | "delivered" | "opened" | "clicked" | "bounced" | "complained" | "suppressed" | "failed" | "opted_out";
+                status?: "pending" | "queued" | "sent" | "delivered" | "opened" | "clicked" | "bounced" | "complained" | "suppressed" | "failed" | "opted_out" | "skipped";
                 limit?: number;
                 offset?: number;
             };
@@ -11307,6 +11319,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                     "multipart/form-data": {
                         id: string;
@@ -11327,6 +11356,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                     "text/plain": {
                         id: string;
@@ -11347,6 +11393,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                 };
             };
@@ -11543,6 +11606,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                     "multipart/form-data": {
                         id: string;
@@ -11563,6 +11643,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                     "text/plain": {
                         id: string;
@@ -11583,6 +11680,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                 };
             };
@@ -11738,6 +11852,8 @@ export interface operations {
                      * @description Optimistic-concurrency guard. When present and the stored updatedAt is later, the update is rejected with 409 instead of overwriting.
                      */
                     ifUnmodifiedSince?: string;
+                    /** @description The sourceHash you last read. When present and the stored source's hash differs, the update is rejected with 409 (message "Template source changed since ifMatch") instead of overwriting. Null or absent: last write wins. */
+                    ifMatch?: string | null;
                 };
                 "multipart/form-data": {
                     name?: string;
@@ -11759,6 +11875,8 @@ export interface operations {
                      * @description Optimistic-concurrency guard. When present and the stored updatedAt is later, the update is rejected with 409 instead of overwriting.
                      */
                     ifUnmodifiedSince?: string;
+                    /** @description The sourceHash you last read. When present and the stored source's hash differs, the update is rejected with 409 (message "Template source changed since ifMatch") instead of overwriting. Null or absent: last write wins. */
+                    ifMatch?: string | null;
                 };
                 "text/plain": {
                     name?: string;
@@ -11780,6 +11898,8 @@ export interface operations {
                      * @description Optimistic-concurrency guard. When present and the stored updatedAt is later, the update is rejected with 409 instead of overwriting.
                      */
                     ifUnmodifiedSince?: string;
+                    /** @description The sourceHash you last read. When present and the stored source's hash differs, the update is rejected with 409 (message "Template source changed since ifMatch") instead of overwriting. Null or absent: last write wins. */
+                    ifMatch?: string | null;
                 };
             };
         };
@@ -11808,6 +11928,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                     "multipart/form-data": {
                         id: string;
@@ -11828,6 +11965,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                     "text/plain": {
                         id: string;
@@ -11848,6 +12002,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                 };
             };
@@ -12007,6 +12178,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                     "multipart/form-data": {
                         id: string;
@@ -12027,6 +12215,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                     "text/plain": {
                         id: string;
@@ -12047,6 +12252,23 @@ export interface operations {
                         source?: string | null;
                         compiledHtml?: string | null;
                         compiledText?: string | null;
+                        /** @description One entry per variable in the stored HTML; null when the schema is unknown for this template */
+                        variableSchema: {
+                            /** @description The variable as the template names it, e.g. contact.firstName */
+                            name: string;
+                            /** @description The flattened key SES renders it from (contact.firstName → contactFirstName); nested or dotted data keys are flattened to it */
+                            sesName: string;
+                            /** @description From the template's Props type; unknown when the type doesn't say */
+                            type: "string" | "number" | "boolean" | "unknown";
+                            /** @description True when Props declares it non-optional, the HTML renders it at least once outside the then-branch of an {{#if}} on its own name (a use in that {{else}} branch counts), no occurrence has a |fallback, and Wraps doesn't fill it on batch sends (unsubscribeUrl, preferencesUrl, organizationName, email, contactEmail, contactFirstName, contactLastName, contactCompany, contactJobTitle, contactProperties*). The subject is not considered */
+                            required: boolean;
+                            /** @description The template's testData value for it */
+                            example?: string | number | boolean;
+                            /** @description The |fallback default on the variable's first occurrence in the HTML, HTML-escaped as in the HTML; omitted when that occurrence has none */
+                            fallback?: string;
+                            /** @description From the organization's template variable of the same name */
+                            label?: string;
+                        }[] | null;
                     };
                 };
             };
