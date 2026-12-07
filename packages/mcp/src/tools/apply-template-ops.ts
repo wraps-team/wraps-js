@@ -37,7 +37,7 @@ const ApplyTemplateOpsInputSchema = {
     .regex(/^[A-Za-z0-9_-]{1,64}$/)
     .optional()
     .describe(
-      'Groups the edits of one agent turn into one pending draft. Omit it on the first change: the API makes one and returns it. Reuse the returned turnId for every later change in the turn. Do not send commit: true with a turnId whose draft already has staged edits: that is refused (422 draft_open), and a person keeps a staged draft with POST /v1/templates/:id/drafts/:turnId/keep.'
+      'Groups the edits of one agent turn into one pending draft. Omit it on the first change: the API makes one and returns it. Reuse the returned turnId for every later change in the turn. Do not send commit: true with a turnId whose draft already has staged edits: that is refused (422 invalid_op, "turn ... has an open draft"), and a person keeps a staged draft with POST /v1/templates/:id/drafts/:turnId/keep.'
     ),
   commit: z
     .boolean()
