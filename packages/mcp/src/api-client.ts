@@ -116,7 +116,11 @@ function describeFailure(
   // `error` is the contract's field. Some routes answer with `message` instead, so fall back to it.
   // When both are present and differ, `error` is a machine name (`conflict`, `render_failed`) and
   // `message` says what to do, so keep both.
-  const errorText = nonEmptyText(body.error);
+  // A string `kind` (render failures carry one) refines the name: `render_failed/timeout`.
+  const errorName = nonEmptyText(body.error);
+  const kind = nonEmptyText(body.kind);
+  const errorText =
+    errorName !== undefined && kind !== undefined ? `${errorName}/${kind}` : errorName;
   const detailText = nonEmptyText(body.message);
   const message =
     errorText !== undefined && detailText !== undefined && errorText !== detailText

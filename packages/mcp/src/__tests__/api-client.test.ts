@@ -246,6 +246,45 @@ describe('apiRequest(): error mapping', () => {
     expect(text(result)).toContain('(code: RATE_LIMITED)');
   });
 
+  it('prints error and message when both are present and differ', async () => {
+    mockApi([
+      {
+        method: 'POST',
+        path: '/v1/segments',
+        status: 409,
+        body: { error: 'conflict', message: 'bundleHash is stale' },
+      },
+    ]);
+    const result = await apiRequest(KEY_API, { method: 'POST', path: '/v1/segments', body: {} });
+    expect(text(result)).toContain('conflict (bundleHash is stale)');
+  });
+
+  it('prints error once when message is the same', async () => {
+    mockApi([
+      {
+        method: 'POST',
+        path: '/v1/segments',
+        status: 409,
+        body: { error: 'Name taken', message: 'Name taken' },
+      },
+    ]);
+    const result = await apiRequest(KEY_API, { method: 'POST', path: '/v1/segments', body: {} });
+    expect(text(result).split('Name taken')).toHaveLength(2);
+  });
+
+  it('adds a string kind to the error name', async () => {
+    mockApi([
+      {
+        method: 'POST',
+        path: '/v1/segments',
+        status: 409,
+        body: { error: 'render_failed', kind: 'timeout', message: 'the render timed out' },
+      },
+    ]);
+    const result = await apiRequest(KEY_API, { method: 'POST', path: '/v1/segments', body: {} });
+    expect(text(result)).toContain('render_failed/timeout (the render timed out)');
+  });
+
   it('reads a 409 message field when the route has no error field', async () => {
     mockApi([
       {
