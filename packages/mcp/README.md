@@ -60,6 +60,9 @@ claude mcp add --transport http wraps-hosted https://api.wraps.dev/mcp --header 
 | `get_template` | Get one Wraps template by id: its metadata, status, variables, variableSchema (each variable and whether it is required), and by default its React Email source, compiled HTML, and compiled text. | Yes (API key or `wraps auth login`) | No |
 | `create_template` | Create a new Wraps email or SMS template as a DRAFT. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
 | `update_template` | Change an existing Wraps template. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
+| `get_template_tree` | Read a template as a flat tree of nodes with ids, plus the `bundleHash` to send back. Preview, needs your organization in the rollout; local server only with `WRAPS_MCP_EDITOR_TOOLS=1`. | Yes (API key or `wraps auth login`) | No |
+| `apply_template_ops` | Edit a template with the template editor's ops. Staged as a pending draft unless `commit: true`. Preview, needs your organization in the rollout; local server only with `WRAPS_MCP_EDITOR_TOOLS=1`. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
+| `render_template` | Render a template to HTML and text with test data; `html` and `text` are each cut to 50,000 characters. Preview, needs your organization in the rollout; local server only with `WRAPS_MCP_EDITOR_TOOLS=1`. | Yes (API key or `wraps auth login`) | No |
 | `duplicate_template` | Copy an existing Wraps template to start a variant. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` |
 | `publish_template` | Publish a Wraps template to SES, so sends and workflows that use it get this content. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` and `confirm: true` |
 | `delete_template` | Permanently delete up to 100 Wraps templates with their versions, and their published SES copies where no other template uses the same SES name. Refused with 409 (nothing deleted) while a draft, scheduled, queued or processing broadcast, or an enabled workflow, uses one. | Yes (API key or `wraps auth login`) | Yes — requires `WRAPS_WRITE_ENABLED=true` and `confirm: true` |
@@ -163,6 +166,7 @@ All configuration is via environment variables.
 | `WRAPS_API_KEY` | No | — | Wraps API key (`wraps_...`) for the API-backed tools. Without it, the session from `wraps auth login` is used |
 | `WRAPS_API_URL` | No | `https://api.wraps.dev` | Wraps API base URL. Set it for a self-hosted control plane |
 | `WRAPS_ORG_ID` | No | — | Organization to act in when the session belongs to several. Sent as `x-organization-id` |
+| `WRAPS_MCP_EDITOR_TOOLS` | No | unset | Set to `1` to register `get_template_tree`, `apply_template_ops` and `render_template` on the local server. Preview, needs your organization in the rollout: the API answers "not found" for organizations outside it. The hosted endpoint ignores it. |
 
 ## Wraps API tools
 
@@ -273,7 +277,7 @@ enforcer the fields are ignored rather than erroring.
 
 ## Programmatic use
 
-`@wraps.dev/mcp/api-tools` exports the Wraps API tools for embedding in your own server. `createApiToolServer(target)` returns an `McpServer` with the API-backed tools for one caller (no AWS tools, and none that approve or reject sends or create, kill or set policy for agents; the read-only `list_agents` and `list_agent_approvals` stay), and `handleHostedMcpRequest(request, target, { fetch, parsedBody })` answers one stateless Streamable HTTP request with a Web Standard `Response`. `target` is `{ token, tokenType, apiBase, orgId?, source: 'hosted' }`. Pass `fetch` to call an API in-process. This is what the hosted Wraps MCP endpoint uses; the `wraps-mcp` command is unchanged.
+`@wraps.dev/mcp/api-tools` exports the Wraps API tools for embedding in your own server. `createApiToolServer(target)` returns an `McpServer` with the API-backed tools for one caller (no AWS tools, and none that approve or reject sends or create, kill or set policy for agents; the read-only `list_agents` and `list_agent_approvals` stay), and `handleHostedMcpRequest(request, target, { fetch, parsedBody, excludeTools })` answers one stateless Streamable HTTP request with a Web Standard `Response`. `target` is `{ token, tokenType, apiBase, orgId?, source: 'hosted' }`. Pass `fetch` to call an API in-process. Pass `excludeTools` (to either function) to leave tools out: they are not registered, so `tools/list` omits them and a call is an unknown tool. `TEMPLATE_EDITOR_TOOLS`, exported from `@wraps.dev/mcp/api-tools`, lists the three template editor tools. This is what the hosted Wraps MCP endpoint uses; the `wraps-mcp` command is unchanged.
 
 ## License
 

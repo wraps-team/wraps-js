@@ -114,7 +114,14 @@ function describeFailure(
 ): string {
   const body = isRecord(parsed) ? parsed : {};
   // `error` is the contract's field. Some routes answer with `message` instead, so fall back to it.
-  const message = nonEmptyText(body.error) ?? nonEmptyText(body.message);
+  // When both are present and differ, `error` is a machine name (`conflict`, `render_failed`) and
+  // `message` says what to do, so keep both.
+  const errorText = nonEmptyText(body.error);
+  const detailText = nonEmptyText(body.message);
+  const message =
+    errorText !== undefined && detailText !== undefined && errorText !== detailText
+      ? `${errorText} (${detailText})`
+      : (errorText ?? detailText);
   const code = typeof body.code === 'string' && body.code !== '' ? body.code : undefined;
   const requestId =
     typeof body.requestId === 'string' && body.requestId !== ''
