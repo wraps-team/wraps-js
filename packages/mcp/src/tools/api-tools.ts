@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { MCPConfig } from '../config.ts';
+import { editorToolsEnabledLocally } from '../editor-tools.ts';
 import { registerAddSuppression } from './add-suppression.ts';
+import { registerApplyTemplateOps } from './apply-template-ops.ts';
 import { registerApproveAgentApproval } from './approve-agent-approval.ts';
 import { registerCancelBroadcast } from './cancel-broadcast.ts';
 import { registerCancelWorkflowExecution } from './cancel-workflow-execution.ts';
@@ -33,6 +35,7 @@ import { registerGetEventAnalytics } from './get-event-analytics.ts';
 import { registerGetInboundEmail } from './get-inbound-email.ts';
 import { registerGetSegment } from './get-segment.ts';
 import { registerGetTemplate } from './get-template.ts';
+import { registerGetTemplateTree } from './get-template-tree.ts';
 import { registerGetTopic } from './get-topic.ts';
 import { registerGetWorkflow } from './get-workflow.ts';
 import { registerGetWorkflowExecution } from './get-workflow-execution.ts';
@@ -57,6 +60,7 @@ import { registerPreviewSegment } from './preview-segment.ts';
 import { registerPublishTemplate } from './publish-template.ts';
 import { registerRejectAgentApproval } from './reject-agent-approval.ts';
 import { registerRemoveSuppression } from './remove-suppression.ts';
+import { registerRenderTemplate } from './render-template.ts';
 import { registerResumeBroadcast } from './resume-broadcast.ts';
 import { registerRetryWorkflowExecution } from './retry-workflow-execution.ts';
 import { registerSendBroadcast } from './send-broadcast.ts';
@@ -73,16 +77,39 @@ import { registerUpdateTemplate } from './update-template.ts';
 import { registerUpdateTopic } from './update-topic.ts';
 import { registerValidateContactEmails } from './validate-contact-emails.ts';
 
+/** `server`, except that `registerTool` skips the names in `excluded`. */
+function withoutTools(server: McpServer, excluded: ReadonlySet<string>): McpServer {
+  if (excluded.size === 0) {
+    return server;
+  }
+  const view = Object.create(server) as McpServer;
+  (view as unknown as { registerTool: unknown }).registerTool = (
+    name: string,
+    ...rest: unknown[]
+  ) => {
+    if (excluded.has(name)) {
+      return undefined;
+    }
+    return (server.registerTool as (...args: unknown[]) => unknown).call(server, name, ...rest);
+  };
+  return view;
+}
+
 /**
  * Register every tool that talks to the Wraps API (and only those: nothing here touches AWS
  * directly). Called by `registerAllTools` for stdio with `hosted: false`, and by the hosted
  * server with `hosted: true`, which leaves out the agent approval and lifecycle tools.
+ *
+ * `excludeTools` names tools to leave unregistered. The template editor tools register when
+ * `hosted` (visibility there is the host's call, through `excludeTools`) or when stdio sets
+ * `WRAPS_MCP_EDITOR_TOOLS=1`.
  */
 export function registerApiTools(
-  server: McpServer,
+  rawServer: McpServer,
   config: MCPConfig,
-  { hosted }: { hosted: boolean }
+  { hosted, excludeTools }: { hosted: boolean; excludeTools?: readonly string[] }
 ): void {
+  const server = withoutTools(rawServer, new Set(excludeTools));
   // API-backed tools (registered only with Wraps credentials).
   registerListContacts(server, config);
   registerGetContact(server, config);
@@ -109,6 +136,11 @@ export function registerApiTools(
   registerGetTemplate(server, config);
   registerCreateTemplate(server, config);
   registerUpdateTemplate(server, config);
+  if (hosted || editorToolsEnabledLocally()) {
+    registerGetTemplateTree(server, config);
+    registerApplyTemplateOps(server, config);
+    registerRenderTemplate(server, config);
+  }
   registerDuplicateTemplate(server, config);
   registerPublishTemplate(server, config);
   registerDeleteTemplate(server, config);

@@ -182,6 +182,13 @@ tools, no `estimate_cost` and none of the agent approval and admin tools, and th
 organization's plan decide what a call may change. Setup and limits:
 [hosted MCP docs](https://wraps.dev/docs/mcp-reference#hosted-mcp).
 
+Preview: the template editor tools `get_template_tree`, `apply_template_ops` and `render_template`
+register on the local server only with `WRAPS_MCP_EDITOR_TOOLS=1`, and the API serves them only to
+organizations in the rollout. `apply_template_ops` stages its edit as a pending draft unless called
+with `commit: true`. An embedder passes `excludeTools` to `createApiToolServer` or
+`handleHostedMcpRequest` to hide tools, for example `TEMPLATE_EDITOR_TOOLS` from
+`@wraps.dev/mcp/api-tools`.
+
 ## Sharp edges
 
 ### The SES sandbox is the most likely reason a first send fails

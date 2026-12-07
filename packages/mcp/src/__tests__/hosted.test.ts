@@ -1,9 +1,13 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '../api-client.ts';
-import { createApiToolServer, handleHostedMcpRequest } from '../api-tools.ts';
+import {
+  createApiToolServer,
+  handleHostedMcpRequest,
+  TEMPLATE_EDITOR_TOOLS,
+} from '../api-tools.ts';
 import type { MCPConfig } from '../config.ts';
 import { toHostedText } from '../hosted-text.ts';
 import { registerApiTools } from '../tools/api-tools.ts';
@@ -286,12 +290,13 @@ describe('toHostedText()', () => {
 });
 
 describe('createApiToolServer()', () => {
-  it('lists exactly the API-backed tools minus the five agent tools', async () => {
+  it('lists exactly the API-backed tools minus the five agent tools, plus the template editor tools', async () => {
     const client = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    const expected = stdioApiToolNames()
-      .filter((n) => !AGENT_TOOLS.includes(n))
-      .sort();
+    const expected = [
+      ...stdioApiToolNames().filter((n) => !AGENT_TOOLS.includes(n)),
+      ...TEMPLATE_EDITOR_TOOLS,
+    ].sort();
     expect(expected.length).toBeGreaterThan(0);
     expect(names).toEqual(expected);
     for (const gone of [...AGENT_TOOLS, ...AWS_TOOLS]) {
@@ -436,5 +441,117 @@ describe('handleHostedMcpRequest()', () => {
     await call(b);
     expect(a.calls).toHaveLength(1);
     expect(b.calls).toHaveLength(1);
+  });
+});
+
+describe('template editor tool visibility', () => {
+  const stub = () => stubFetch(() => json(200, {}));
+  const listNames = async (server: McpServer) =>
+    (await (await connect(server)).listTools()).tools.map((t) => t.name);
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('exports the three editor tool names', () => {
+    expect([...TEMPLATE_EDITOR_TOOLS]).toEqual([
+      'get_template_tree',
+      'apply_template_ops',
+      'render_template',
+    ]);
+  });
+
+  it('hosted registers them by default, with WRAPS_MCP_EDITOR_TOOLS unset', async () => {
+    vi.stubEnv('WRAPS_MCP_EDITOR_TOOLS', '');
+    const names = await listNames(createApiToolServer(target(stub())));
+    for (const tool of TEMPLATE_EDITOR_TOOLS) {
+      expect(names).toContain(tool);
+    }
+  });
+
+  it('excludeTools removes only the named tools from tools/list', async () => {
+    const names = await listNames(
+      createApiToolServer(target(stub()), { excludeTools: TEMPLATE_EDITOR_TOOLS })
+    );
+    for (const tool of TEMPLATE_EDITOR_TOOLS) {
+      expect(names).not.toContain(tool);
+    }
+    expect(names).toContain('get_template');
+    expect(names).toContain('update_template');
+  });
+
+  it('a call to an excluded tool is refused as unknown and sends no API request', async () => {
+    const fetchStub = stub();
+    const client = await connect(
+      createApiToolServer(target(fetchStub), { excludeTools: ['render_template'] })
+    );
+    const result = await client
+      .callTool({ name: 'render_template', arguments: { id: 't_1' } })
+      .catch((err: unknown) => err);
+    expect(String(JSON.stringify(result) + String(result))).toContain(
+      'Tool render_template not found'
+    );
+    expect(fetchStub.calls).toHaveLength(0);
+  });
+
+  it('a tool that is not excluded still works on a server built with excludeTools', async () => {
+    const fetchStub = stubFetch(() => json(200, TEMPLATE));
+    const client = await connect(
+      createApiToolServer(target(fetchStub), { excludeTools: TEMPLATE_EDITOR_TOOLS })
+    );
+    const result = await client.callTool({ name: 'get_template', arguments: { id: 't_1' } });
+    expect(result.isError).toBeFalsy();
+    expect(fetchStub.calls).toHaveLength(1);
+    expect(new URL(fetchStub.calls[0]?.url ?? '').pathname).toBe('/v1/templates/t_1');
+  });
+
+  it('excludeTools passes through handleHostedMcpRequest', async () => {
+    const response = await handleHostedMcpRequest(
+      mcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      target(stub()),
+      { excludeTools: ['apply_template_ops'] }
+    );
+    const body = (await response.json()) as { result: { tools: { name: string }[] } };
+    const names = body.result.tools.map((t) => t.name);
+    expect(names).not.toContain('apply_template_ops');
+    expect(names).toContain('get_template_tree');
+    expect(names).toContain('render_template');
+  });
+
+  const config = { api: target(), enforcedMode: false, writeEnabled: true } as unknown as MCPConfig;
+  const stdioNames = (): string[] => {
+    const server = new McpServer({ name: 'probe', version: '0.0.0' });
+    const names: string[] = [];
+    const original = server.registerTool.bind(server);
+    (server as unknown as { registerTool: unknown }).registerTool = (
+      name: string,
+      ...rest: unknown[]
+    ) => {
+      names.push(name);
+      return (original as (...args: unknown[]) => unknown)(name, ...rest);
+    };
+    registerApiTools(server, config, { hosted: false });
+    return names;
+  };
+
+  it('stdio leaves them out when WRAPS_MCP_EDITOR_TOOLS is unset', () => {
+    vi.stubEnv('WRAPS_MCP_EDITOR_TOOLS', '');
+    const names = stdioNames();
+    for (const tool of TEMPLATE_EDITOR_TOOLS) {
+      expect(names).not.toContain(tool);
+    }
+  });
+
+  it('stdio registers them when WRAPS_MCP_EDITOR_TOOLS=1', () => {
+    vi.stubEnv('WRAPS_MCP_EDITOR_TOOLS', '1');
+    const names = stdioNames();
+    for (const tool of TEMPLATE_EDITOR_TOOLS) {
+      expect(names).toContain(tool);
+    }
+  });
+
+  it('stdio ignores other values of WRAPS_MCP_EDITOR_TOOLS', () => {
+    vi.stubEnv('WRAPS_MCP_EDITOR_TOOLS', 'true');
+    expect(stdioNames()).not.toContain('apply_template_ops');
   });
 });

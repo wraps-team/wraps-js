@@ -1,13 +1,15 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { MCPConfig } from './config.ts';
+import { TEMPLATE_EDITOR_TOOLS } from './editor-tools.ts';
 import { toHostedText } from './hosted-text.ts';
 import { registerApiTools } from './tools/api-tools.ts';
 import { packageVersion } from './version.ts';
 import type { WrapsApiTarget } from './wraps-auth.ts';
 
+export type { TemplateEditorTool } from './editor-tools.ts';
 export type { WrapsApiCredentialSource, WrapsApiTarget } from './wraps-auth.ts';
-export { WebStandardStreamableHTTPServerTransport };
+export { TEMPLATE_EDITOR_TOOLS, WebStandardStreamableHTTPServerTransport };
 
 /** A zod schema as far as this module needs it: it can carry a description and be re-described. */
 interface DescribableSchema {
@@ -97,6 +99,8 @@ function hostedConfig(target: WrapsApiTarget, fetchImpl: typeof fetch | undefine
  *   forced to `'hosted'`.
  * @param options.fetch - The `fetch` to call the API with (in-process or test use). Defaults to
  *   `target.fetch`, then the global `fetch`.
+ * @param options.excludeTools - Tool names to leave out. They are never registered, so `tools/list`
+ *   omits them and a call is an unknown tool. `TEMPLATE_EDITOR_TOOLS` names the template editor tools.
  * @returns A server with its tools registered, not yet connected to a transport.
  * @throws Error If a tool registration fails. API failures never throw: they come back as tool errors.
  *
@@ -113,11 +117,14 @@ function hostedConfig(target: WrapsApiTarget, fetchImpl: typeof fetch | undefine
  */
 export function createApiToolServer(
   target: WrapsApiTarget,
-  options?: { fetch?: typeof fetch }
+  options?: { fetch?: typeof fetch; excludeTools?: readonly string[] }
 ): McpServer {
   const server = new McpServer({ name: '@wraps.dev/mcp-hosted', version: packageVersion() });
   useHostedText(server);
-  registerApiTools(server, hostedConfig(target, options?.fetch), { hosted: true });
+  registerApiTools(server, hostedConfig(target, options?.fetch), {
+    hosted: true,
+    excludeTools: options?.excludeTools,
+  });
   return server;
 }
 
@@ -132,6 +139,7 @@ export function createApiToolServer(
  * @param options.fetch - The `fetch` to call the API with. Defaults to `target.fetch`, then the
  *   global `fetch`.
  * @param options.parsedBody - The JSON body, when the caller has already consumed `request`.
+ * @param options.excludeTools - Tool names to leave out, as for `createApiToolServer`.
  * @returns The MCP response. Protocol errors (for example a missing `Accept` header) are
  *   returned as responses, not thrown.
  * @throws Error If the transport or server fails unexpectedly. Both are closed first.
@@ -146,9 +154,12 @@ export function createApiToolServer(
 export async function handleHostedMcpRequest(
   request: Request,
   target: WrapsApiTarget,
-  options?: { fetch?: typeof fetch; parsedBody?: unknown }
+  options?: { fetch?: typeof fetch; parsedBody?: unknown; excludeTools?: readonly string[] }
 ): Promise<Response> {
-  const server = createApiToolServer(target, { fetch: options?.fetch });
+  const server = createApiToolServer(target, {
+    fetch: options?.fetch,
+    excludeTools: options?.excludeTools,
+  });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
