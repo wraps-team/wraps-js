@@ -290,7 +290,12 @@ describe('toHostedText()', () => {
 });
 
 describe('createApiToolServer()', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('lists exactly the API-backed tools minus the five agent tools, plus the template editor tools', async () => {
+    vi.stubEnv('WRAPS_MCP_EDITOR_TOOLS', '');
     const client = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     const expected = [

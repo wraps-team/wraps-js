@@ -30,7 +30,7 @@ const ApplyTemplateOpsInputSchema = {
     .min(1)
     .max(MAX_OPS)
     .describe(
-      `One to ${MAX_OPS} edit ops, applied in order, each an object with an "op" field (setText, setProp, setStyle, insert, remove, move, setComponentProp, replaceSource) and node ids from get_template_tree. The API checks each op and refuses the whole call if one is invalid.`
+      `One to ${MAX_OPS} edit ops, applied in order, each an object with an "op" field and these fields, ids from get_template_tree: setText {id, text}; setProp {id, name, value} (value a string, number, boolean or null); setStyle {id, key (camelCase CSS property), value (string or number)}; insert {parentId, index, node} (node is {palette: Text|Heading|Button|Image|Divider} or {cloneOf: node id, text?}); remove {id}; move {id, parentId, index}; setComponentProp {id, name, value} (value as for setProp); replaceSource {path, text}. Extra fields are refused. The API checks each op and refuses the whole call if one is invalid.`
     ),
   turnId: z
     .string()

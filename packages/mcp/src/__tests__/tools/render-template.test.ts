@@ -91,7 +91,7 @@ describe('render_template', () => {
 
     expect(result.isError).toBe(true);
     const text = (result.content as { text: string }[])[0].text;
-    expect(text).toContain('render_failed');
+    expect(text).toContain('render_failed/timeout');
     expect(text).toContain('the render timed out');
   });
 
