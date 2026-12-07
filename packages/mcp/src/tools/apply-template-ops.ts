@@ -37,7 +37,7 @@ const ApplyTemplateOpsInputSchema = {
     .regex(/^[A-Za-z0-9_-]{1,64}$/)
     .optional()
     .describe(
-      'Groups the edits of one agent turn into one pending draft. Omit it on the first change: the API makes one and returns it. Reuse the returned turnId for every later change in the turn.'
+      'Groups the edits of one agent turn into one pending draft. Omit it on the first change: the API makes one and returns it. Reuse the returned turnId for every later change in the turn. Do not send commit: true with a turnId whose draft already has staged edits: that is refused (422 draft_open), and a person keeps a staged draft with POST /v1/templates/:id/drafts/:turnId/keep.'
     ),
   commit: z
     .boolean()
@@ -76,7 +76,7 @@ export function registerApplyTemplateOps(server: McpServer, config: MCPConfig): 
     'apply_template_ops',
     {
       description:
-        'Edit a template with the same ops the template editor uses. Read the tree first with get_template_tree and send its bundleHash and node ids back. By default the edit is staged as a pending draft under turnId, not saved: the template keeps its saved content until a person keeps the draft with POST /v1/templates/:id/drafts/:turnId/keep (no editor UI shows drafts yet). Set commit: true to save the edit to the template immediately. Nothing is published either way; use publish_template for that. A conflict (HTTP 409) means the bundleHash is stale or a node id no longer exists: re-read the tree with get_template_tree and write the ops again. Needs write access. Pagination: not paginated. Truncation: none; diffs are returned in full.',
+        'Edit a template with the same ops the template editor uses. Read the tree first with get_template_tree and send its bundleHash and node ids back. By default the edit is staged as a pending draft under turnId, not saved: the template keeps its saved content until a person keeps the draft with POST /v1/templates/:id/drafts/:turnId/keep (no editor UI shows drafts yet). Set commit: true to save the edit to the template immediately. Nothing is published either way; use publish_template for that. A conflict (HTTP 409) means the bundleHash is stale or a node id no longer exists: re-read the tree with get_template_tree and write the ops again. Needs write access. Pagination: not paginated. Truncation: none; diffs are returned in full. This feature is a preview and needs your organization in the template-editor rollout; outside it the API answers 404 (not found).',
       inputSchema: ApplyTemplateOpsInputSchema,
       outputSchema: ApplyTemplateOpsOutputSchema,
       annotations: { readOnlyHint: false, destructiveHint: false },

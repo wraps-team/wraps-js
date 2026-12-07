@@ -488,8 +488,21 @@ describe('template editor tool visibility', () => {
     const result = await client
       .callTool({ name: 'render_template', arguments: { id: 't_1' } })
       .catch((err: unknown) => err);
-    expect(String(JSON.stringify(result) + String(result))).toMatch(/not found|unknown|-32602/i);
+    expect(String(JSON.stringify(result) + String(result))).toContain(
+      'Tool render_template not found'
+    );
     expect(fetchStub.calls).toHaveLength(0);
+  });
+
+  it('a tool that is not excluded still works on a server built with excludeTools', async () => {
+    const fetchStub = stubFetch(() => json(200, TEMPLATE));
+    const client = await connect(
+      createApiToolServer(target(fetchStub), { excludeTools: TEMPLATE_EDITOR_TOOLS })
+    );
+    const result = await client.callTool({ name: 'get_template', arguments: { id: 't_1' } });
+    expect(result.isError).toBeFalsy();
+    expect(fetchStub.calls).toHaveLength(1);
+    expect(new URL(fetchStub.calls[0]?.url ?? '').pathname).toBe('/v1/templates/t_1');
   });
 
   it('excludeTools passes through handleHostedMcpRequest', async () => {
