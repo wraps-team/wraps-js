@@ -27,9 +27,7 @@ const nullableString = z.string().nullable();
 /** The fields returned on every call. The tool copies exactly these keys from the API row. */
 const DetailFields = {
   id: z.string(),
-  messageId: nullableString.describe(
-    'The provider message id. Null for queued and skipped sends.'
-  ),
+  messageId: nullableString.describe('The provider message id. Null for queued and skipped sends.'),
   status: z.string(),
   channel: z
     .string()
