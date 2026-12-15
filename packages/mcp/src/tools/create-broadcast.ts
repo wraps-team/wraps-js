@@ -113,7 +113,7 @@ export function registerCreateBroadcast(server: McpServer, config: MCPConfig): v
     'create_broadcast',
     {
       description:
-        'Create a NEW broadcast as a draft. Nothing is sent or queued by this call. Set the content and the audience now, or change the draft later with update_broadcast: subject, from address, template or HTML, audience (recipientFilter), and sender account. To send the draft, call send_broadcast with its id, confirm: true, awsAccountId and totalRecipients, after the user has agreed to the audience. Use list_templates, list_topics and list_segments to find ids. Every referenced id must belong to this organization, or the call is refused with a 404 that names it. Returns a single record (the new draft id and its counts, all zero), not a list, so pagination does not apply. Truncation: the response omits the content fields (subject, from, audience, template); call get_broadcast with the id to read them back. Requires WRAPS_WRITE_ENABLED=true.',
+        'Create a NEW broadcast as a draft. Nothing is sent or queued by this call. Set the content and the audience now (subject, from address, template or HTML, audience via recipientFilter, sender account), or change them later with update_broadcast, which takes the audience as audienceType, topicId and segmentId. To send the draft, call send_broadcast with its id, confirm: true, awsAccountId and totalRecipients, after the user has agreed to the audience. Use list_templates, list_topics and list_segments to find ids. Every referenced id must belong to this organization, or the call is refused with a 404 that names it. Returns a single record (the new draft id and its counts, all zero), not a list, so pagination does not apply. Truncation: the response omits the content fields (subject, from, audience, template); get_broadcast does not return content either, so review the draft in the dashboard. Requires WRAPS_WRITE_ENABLED=true.',
       inputSchema: CreateBroadcastInputSchema,
       outputSchema: CreateBroadcastOutputSchema,
       annotations: { readOnlyHint: false, destructiveHint: false },
@@ -137,7 +137,7 @@ export function registerCreateBroadcast(server: McpServer, config: MCPConfig): v
       }
       const d = result.data;
       return textResult(
-        `Created draft ${d.id} (${d.name ?? 'unnamed'}). Nothing was sent. Read it back with get_broadcast; send it with send_broadcast when the user has agreed.`,
+        `Created draft ${d.id} (${d.name ?? 'unnamed'}). Nothing was sent. Review its content in the dashboard (get_broadcast does not return content); send it with send_broadcast when the user has agreed.`,
         {
           id: d.id,
           status: d.status,
