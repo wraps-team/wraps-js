@@ -187,6 +187,9 @@ describe('list_domains', () => {
     expect(tool?.annotations).toMatchObject({ readOnlyHint: true, idempotentHint: true });
     expect(tool?.description).toMatch(/Pagination:/);
     expect(tool?.description).toMatch(/Truncation:/);
+    // The route itself stops at 2,000 identities per account.
+    expect(tool?.description).toMatch(/up to 2,000 identities per account/);
+    expect(tool?.description).not.toMatch(/returns everything/);
     await client.close();
   });
 });

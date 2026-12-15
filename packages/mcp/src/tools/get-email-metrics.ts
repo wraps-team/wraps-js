@@ -71,7 +71,7 @@ const GetEmailMetricsInput = {
     .max(MAX_FILTER_VALUES)
     .optional()
     .describe(
-      `Only count sends from these connected AWS account ids (up to ${MAX_FILTER_VALUES}). These are Wraps account ids (UUIDs, the awsAccountId field from the domains and account-health routes), NOT 12-digit AWS account numbers.`
+      `Only count sends from these connected AWS account ids (up to ${MAX_FILTER_VALUES}). These are Wraps account ids (UUIDs, the id field of list_aws_accounts), NOT 12-digit AWS account numbers.`
     ),
   domain: z
     .array(z.string().min(1))

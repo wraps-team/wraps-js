@@ -24,7 +24,9 @@ const ListAccountSuppressionsInputSchema = {
     .min(1)
     .max(MAX_LIMIT)
     .optional()
-    .describe(`Addresses per page, 1 to ${MAX_LIMIT}. The API default is 50.`),
+    .describe(
+      `Addresses to read from EACH connected account per page, 1 to ${MAX_LIMIT}. The API default is 50. Without awsAccountId a page can hold up to limit times the number of accounts; with awsAccountId it holds at most limit.`
+    ),
   cursor: z
     .string()
     .min(1)
@@ -69,7 +71,7 @@ export function registerListAccountSuppressions(server: McpServer, config: MCPCo
     'list_account_suppressions',
     {
       description:
-        'List the addresses on the SES account-level suppression list of the AWS accounts connected to your Wraps organization, each with its reason (BOUNCE or COMPLAINT), the AWS account it came from and when it changed. SES drops mail to these addresses and sending to them hurts your reputation. Optionally narrow by awsAccountId or by reason. Read-only. This lists only; it cannot look up one address, so an address missing from a page is not proof that it is unsuppressed while hasMore is true. Accounts that denied access or could not be reached are named in deniedAccountIds and unreachableAccountIds, and their addresses are missing. Pagination: pages of up to 100 (limit, default 50). While hasMore is true, call again with cursor set to the returned nextCursor, unchanged. Truncation: each page is a slice of the full list; nothing is cut within a page.',
+        'List the addresses on the SES account-level suppression list of the AWS accounts connected to your Wraps organization, each with its reason (BOUNCE or COMPLAINT), the AWS account it came from and when it changed. SES drops mail to these addresses and sending to them hurts your reputation. Optionally narrow by awsAccountId or by reason. Read-only. This lists only; it cannot look up one address, so an address missing from a page is not proof that it is unsuppressed while hasMore is true. Accounts that denied access or could not be reached are named in deniedAccountIds and unreachableAccountIds, and their addresses are missing. Pagination: limit (1 to 100, default 50) applies to each connected account, so without awsAccountId a page can hold up to limit times the number of accounts, and with awsAccountId at most limit. While hasMore is true, call again with cursor set to the returned nextCursor, unchanged. hasMore can read true once when nothing remains, and the next page is then empty. Truncation: each page is a slice of the full list; nothing is cut within a page.',
       inputSchema: ListAccountSuppressionsInputSchema,
       outputSchema: ListAccountSuppressionsOutputSchema,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
@@ -132,7 +134,7 @@ export function registerListAccountSuppressions(server: McpServer, config: MCPCo
       }
       lines.push(
         output.hasMore
-          ? `More addresses exist. Call again with cursor=${output.nextCursor ?? ''} to continue. An address missing from this page is not proof it is unsuppressed.`
+          ? `More addresses may exist. Call again with cursor=${output.nextCursor ?? ''} to continue. An address missing from this page is not proof it is unsuppressed.`
           : 'This is the last page.'
       );
       return textResult(lines.join('\n'), output);

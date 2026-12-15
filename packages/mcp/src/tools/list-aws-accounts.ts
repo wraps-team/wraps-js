@@ -20,7 +20,7 @@ const AwsAccountSchema = z.object({
   webhookConnected: z
     .boolean()
     .describe(
-      'True when the account sends delivery events to Wraps. The secret is never returned.'
+      'True when the event webhook is set up (a secret was issued). It does not prove events arrive: lastEventReceivedAt says when one last did. The secret is never returned.'
     ),
   lastVerifiedAt: z.string().nullable().describe('ISO 8601, or null when never verified.'),
   lastEventReceivedAt: z
@@ -49,7 +49,7 @@ export function registerListAwsAccounts(server: McpServer, config: MCPConfig): v
     'list_aws_accounts',
     {
       description:
-        'List the AWS accounts connected to your Wraps organization: the Wraps id (the awsAccountId other tools take), the 12-digit AWS account number, name, region, whether email and SMS are enabled, whether delivery events reach Wraps, and when the account was last verified or last sent an event. Use it first to find the awsAccountId for get_account_health, list_domains, list_account_suppressions or add_suppression. Read-only; it never returns a secret. Pagination: none; the response is the whole list. Truncation: nothing is cut.',
+        'List the AWS accounts connected to your Wraps organization: the Wraps id (the awsAccountId other tools take), the 12-digit AWS account number, name, region, whether email and SMS are enabled, whether the event webhook is set up (it does not prove events arrive; lastEventReceivedAt says when one last did), and when the account was last verified. Use it first to find the awsAccountId for get_account_health, list_domains, list_account_suppressions or add_suppression. Read-only; it never returns a secret. Pagination: none; the response is the whole list. Truncation: nothing is cut.',
       inputSchema: {},
       outputSchema: ListAwsAccountsOutputSchema,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -86,7 +86,7 @@ export function registerListAwsAccounts(server: McpServer, config: MCPConfig): v
       }
       const rows = accounts.map(
         (a) =>
-          `- ${a.name}: ${a.region}, AWS account ${a.accountId} (id ${a.id}), email ${a.emailEnabled ? 'on' : 'off'}, SMS ${a.smsEnabled ? 'on' : 'off'}, events ${a.webhookConnected ? 'connected' : 'not connected'}`
+          `- ${a.name}: ${a.region}, AWS account ${a.accountId} (id ${a.id}), email ${a.emailEnabled ? 'on' : 'off'}, SMS ${a.smsEnabled ? 'on' : 'off'}, webhook ${a.webhookConnected ? 'set up' : 'not set up'}, last event ${a.lastEventReceivedAt ?? 'never'}`
       );
       return textResult(`${accounts.length} connected AWS accounts:\n${rows.join('\n')}`, {
         accounts,

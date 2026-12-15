@@ -188,6 +188,11 @@ describe('list_account_suppressions', () => {
     expect(tool?.annotations).toMatchObject({ readOnlyHint: true, idempotentHint: true });
     expect(tool?.description).toMatch(/Pagination:/);
     expect(tool?.description).toMatch(/Truncation:/);
+    // The route reads `limit` from every connected account, so a page can exceed it.
+    expect(tool?.description).toMatch(/limit[^.]*applies to each connected account/);
+    expect(tool?.description).toMatch(/hasMore can read true once when nothing remains/);
+    const props = (tool?.inputSchema.properties ?? {}) as Record<string, { description?: string }>;
+    expect(props.limit?.description).toMatch(/EACH connected account/);
     await client.close();
   });
 });

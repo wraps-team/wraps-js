@@ -166,6 +166,11 @@ describe('get_domain', () => {
     expect(tool?.annotations).toMatchObject({ readOnlyHint: true, idempotentHint: true });
     expect(tool?.description).toMatch(/Pagination:/);
     expect(tool?.description).toMatch(/Truncation:/);
+    // Each status has two causes; the sentence must cover both.
+    expect(tool?.description).toMatch(
+      /404 means the awsAccountId is not in this organization, or no searched account/
+    );
+    expect(tool?.description).toMatch(/429 means SES or the Wraps API rate limit/);
     await client.close();
   });
 });

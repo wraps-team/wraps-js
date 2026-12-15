@@ -95,6 +95,14 @@ describe('list_aws_accounts', () => {
     expect(tool?.annotations).toMatchObject({ readOnlyHint: true, idempotentHint: true });
     expect(tool?.description).toMatch(/Pagination:/);
     expect(tool?.description).toMatch(/Truncation:/);
+    // webhookConnected only means a secret was issued: the text must not promise events arrive.
+    expect(tool?.description).toMatch(/does not prove events arrive/);
+    expect(tool?.description).not.toMatch(/events reach Wraps/);
+    const accounts = (tool?.outputSchema?.properties ?? {}) as {
+      accounts?: { items?: { properties?: Record<string, { description?: string }> } };
+    };
+    const field = accounts.accounts?.items?.properties?.webhookConnected;
+    expect(field?.description).toMatch(/does not prove events arrive/);
     await client.close();
   });
 });
