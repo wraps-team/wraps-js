@@ -54,7 +54,7 @@ export function registerSendBroadcast(server: McpServer, config: MCPConfig): voi
     'send_broadcast',
     {
       description:
-        'Send a DRAFT broadcast to its audience, now or at scheduledFor. This is irreversible: emails or SMS messages are delivered to real recipients and cannot be recalled. Only drafts can be sent; for any other status the API refuses. Draft content is whatever create_broadcast and any later update_broadcast calls set; check it before sending (get_broadcast does not return content, so review it in the dashboard), because this tool sends the draft as it is. Requires confirm: true, and only after the user has confirmed the broadcast, the audience and the sending account. Requires WRAPS_WRITE_ENABLED=true. It returns a single record with the new status, so nothing is truncated. To stop a scheduled or queued send, use cancel_broadcast.',
+        'Send a DRAFT broadcast to its audience, now or at scheduledFor. This is irreversible: emails or SMS messages are delivered to real recipients and cannot be recalled. Only drafts can be sent; for any other status the API refuses. Draft content is whatever create_broadcast and any later update_broadcast calls set; check it with get_broadcast_content before sending, because this tool sends the draft as it is. Requires confirm: true, and only after the user has confirmed the broadcast, the audience and the sending account. Requires WRAPS_WRITE_ENABLED=true. It returns a single record with the new status, so nothing is truncated. To stop a scheduled or queued send, use cancel_broadcast.',
       inputSchema: SendBroadcastInputSchema,
       outputSchema: SendBroadcastOutputSchema,
       annotations: { readOnlyHint: false, destructiveHint: true },

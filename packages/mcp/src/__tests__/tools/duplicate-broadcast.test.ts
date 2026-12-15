@@ -39,6 +39,7 @@ describe('duplicate_broadcast', () => {
       name: 'October digest (copy)',
     });
     expect(result.content[0].text).toContain('Nothing was sent');
+    expect(result.content[0].text).toContain('get_broadcast_content');
     expect(api.calls).toHaveLength(1);
     expect(api.calls[0].method).toBe('POST');
     expect(api.calls[0].path).toBe('/v1/batch/bcs_sent/duplicate');

@@ -21,13 +21,10 @@ const BASE = 'https://api.wraps.test';
 const STDIO_TERMS =
   /WRAPS_WRITE_ENABLED|WRAPS_API_KEY|WRAPS_API_URL|WRAPS_ORG_ID|WRAPS_AGENT_ID|MCP config|wraps auth login|wraps selfhost login|restart the MCP server/;
 
-const AGENT_TOOLS = [
-  'approve_agent_approval',
-  'reject_agent_approval',
-  'create_agent',
-  'kill_agent',
-  'set_agent_policy',
-];
+/** Agent tools that add capability: a connected key could approve its own send or loosen its own policy. */
+const HOSTED_EXCLUDED_AGENT_TOOLS = ['approve_agent_approval', 'create_agent', 'set_agent_policy'];
+/** Agent tools that only take capability away, served hosted. */
+const HOSTED_AGENT_WRITE_TOOLS = ['kill_agent', 'reject_agent_approval'];
 const AWS_TOOLS = [
   'send_email',
   'list_recent_sends',
@@ -243,21 +240,45 @@ describe('toHostedText()', () => {
         'List approvals. Use status=PENDING to see sends waiting for approve_agent_approval or reject_agent_approval. Next.'
       )
     ).toBe(
-      'List approvals. Use status=PENDING to see sends waiting for approval; approve or reject them in the Wraps dashboard. Next.'
+      'List approvals. Use status=PENDING to see sends waiting for approval; reject one with reject_agent_approval, or approve it in the Wraps dashboard. Next.'
     );
     expect(
       toHostedText('List agents. Use the id from here with kill_agent and set_agent_policy. Next.')
-    ).toBe('List agents. Next.');
+    ).toBe('List agents. Use the id from here with kill_agent. Next.');
     expect(
       toHostedText(
         "Metrics. For one message's own events use get_email_event_log, and for individual sends use list_recent_sends. Next."
       )
-    ).toBe('Metrics. Next.');
+    ).toBe(
+      'Metrics. For the individual sends in the Wraps send log use list_email_logs, and for one send use get_email_log. Next.'
+    );
     expect(
       toHostedText(
         'Remove it. Lookup: to check whether an address is suppressed, and why, call list_suppressions with `email` first; this tool does not look up or list. Next.'
       )
-    ).toBe('Remove it. This tool does not look up or list suppressions. Next.');
+    ).toBe(
+      'Remove it. To see which addresses are suppressed, call list_account_suppressions; this tool does not look up or list suppressions. Next.'
+    );
+  });
+
+  it('words the agent write requirement for an API key only', () => {
+    expect(
+      toHostedText(
+        'Kill it. Requires an API key with the agents:write scope, or a Wraps CLI login session as an organization owner or admin; otherwise the call fails with 403. Next.'
+      )
+    ).toBe(
+      'Kill it. Requires an API key with the agents:write scope; otherwise the call fails with 403. Next.'
+    );
+  });
+
+  it('kill_agent and reject_agent_approval tell a hosted caller the key scope, not a login session', async () => {
+    const client = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
+    const { tools } = await client.listTools();
+    for (const name of HOSTED_AGENT_WRITE_TOOLS) {
+      const description = tools.find((t) => t.name === name)?.description ?? '';
+      expect(description).toContain('Requires an API key with the agents:write scope');
+      expect(description).not.toMatch(/session|owner or admin/);
+    }
   });
 
   it('rewrites the stdio role and scope hint to the hosted wording', () => {
@@ -282,26 +303,158 @@ describe('toHostedText()', () => {
     const out = JSON.stringify(tools);
     expect(out).not.toMatch(STDIO_TERMS);
     // No excluded tool is named anywhere. A workflow step type "send_email" is not the tool.
-    const named = [...AGENT_TOOLS, ...AWS_TOOLS].filter((name) =>
+    const named = [...HOSTED_EXCLUDED_AGENT_TOOLS, ...AWS_TOOLS].filter((name) =>
       new RegExp(`\\b${name}\\b`).test(out.replaceAll('a send_email or send_sms step', ''))
     );
     expect(named).toEqual([]);
   });
+
+  it('points hosted remove_suppression at list_account_suppressions, and never at the stdio list_suppressions', async () => {
+    const hosted = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
+    const { tools } = await hosted.listTools();
+    const description = tools.find((t) => t.name === 'remove_suppression')?.description ?? '';
+    expect(description).toContain('call list_account_suppressions');
+    expect(description).toContain('this tool does not look up or list suppressions');
+    expect(description).not.toMatch(/\blist_suppressions\b/);
+  });
+
+  it('names list_aws_accounts as the source of the awsAccountId in the suppression write tools', async () => {
+    const hosted = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
+    const { tools } = await hosted.listTools();
+    for (const name of ['add_suppression', 'remove_suppression']) {
+      const schema = JSON.stringify(tools.find((t) => t.name === name)?.inputSchema);
+      expect(schema, name).toContain('the id field of list_aws_accounts');
+    }
+  });
 });
 
 describe('createApiToolServer()', () => {
-  it('lists exactly the API-backed tools minus the five agent tools, plus the template editor tools', async () => {
+  it('lists exactly the API-backed tools minus the three capability-adding agent tools, plus the template editor tools', async () => {
     const client = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     const expected = [
-      ...stdioApiToolNames().filter((n) => !AGENT_TOOLS.includes(n)),
+      ...stdioApiToolNames().filter((n) => !HOSTED_EXCLUDED_AGENT_TOOLS.includes(n)),
       ...TEMPLATE_EDITOR_TOOLS,
     ].sort();
     expect(expected.length).toBeGreaterThan(0);
     expect(names).toEqual(expected);
-    for (const gone of [...AGENT_TOOLS, ...AWS_TOOLS]) {
+    for (const gone of [...HOSTED_EXCLUDED_AGENT_TOOLS, ...AWS_TOOLS]) {
       expect(names).not.toContain(gone);
     }
+  });
+
+  it('never serves approve_agent_approval, create_agent or set_agent_policy', async () => {
+    // Named here, not derived: any key with agents:write could approve its own held send or
+    // loosen its own policy, so adding one of these to hosted must fail a test.
+    const client = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    expect(names).not.toContain('approve_agent_approval');
+    expect(names).not.toContain('create_agent');
+    expect(names).not.toContain('set_agent_policy');
+    for (const name of HOSTED_AGENT_WRITE_TOOLS) {
+      expect(names).toContain(name);
+    }
+    const call = await client.callTool({
+      name: 'approve_agent_approval',
+      arguments: { id: 'ap_1', confirm: true },
+    });
+    expect(call.isError).toBe(true);
+  });
+
+  it('kill_agent reaches fetch as POST /v1/agents/<id>/kill with the Bearer token and no write gate', async () => {
+    const stub = stubFetch(() =>
+      json(200, {
+        agent: { id: 'ag_1', name: 'Support bot', status: 'KILLED' },
+        syncStatus: 'synced',
+      })
+    );
+    const client = await connect(createApiToolServer(target(stub)));
+    const result = await client.callTool({
+      name: 'kill_agent',
+      arguments: { id: 'ag_1', confirm: true },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(stub.calls).toHaveLength(1);
+    expect(stub.calls[0]?.method).toBe('POST');
+    expect(new URL(stub.calls[0]?.url ?? '').pathname).toBe('/v1/agents/ag_1/kill');
+    expect(stub.calls[0]?.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(result.structuredContent).toMatchObject({ id: 'ag_1', status: 'KILLED' });
+  });
+
+  it('reject_agent_approval reaches fetch as POST /v1/agents/approvals/<id>/reject with the Bearer token', async () => {
+    const stub = stubFetch(() =>
+      json(200, {
+        id: 'ap_1',
+        organizationId: 'org_1',
+        agentId: 'ag_1',
+        payload: { from: 'bot@example.com', to: 'user@example.com', subject: 'Hi' },
+        reason: null,
+        status: 'REJECTED',
+        decidedBy: 'user_1',
+        decidedAt: '2026-01-01T00:00:00.000Z',
+        messageId: null,
+        errorMessage: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      })
+    );
+    const client = await connect(createApiToolServer(target(stub)));
+    const result = await client.callTool({
+      name: 'reject_agent_approval',
+      arguments: { id: 'ap_1', confirm: true },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(stub.calls).toHaveLength(1);
+    expect(stub.calls[0]?.method).toBe('POST');
+    expect(new URL(stub.calls[0]?.url ?? '').pathname).toBe('/v1/agents/approvals/ap_1/reject');
+    expect(stub.calls[0]?.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(result.structuredContent).toMatchObject({ id: 'ap_1', status: 'REJECTED' });
+  });
+
+  it('reject_agent_approval passes a validating client when the API adds fields the output schema does not list', async () => {
+    const stub = stubFetch(() =>
+      json(200, {
+        id: 'ap_1',
+        organizationId: 'org_1',
+        agentId: 'ag_1',
+        payload: {
+          from: 'bot@example.com',
+          to: 'user@example.com',
+          subject: 'Hi',
+          cc: 'x@example.com',
+        },
+        reason: null,
+        status: 'REJECTED',
+        decidedBy: 'user_1',
+        decidedAt: '2026-01-01T00:00:00.000Z',
+        messageId: null,
+        errorMessage: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        addedLater: 'a field a newer API returns',
+      })
+    );
+    const client = await connect(createApiToolServer(target(stub)));
+    // listTools caches each tool's output schema; callTool then validates structuredContent.
+    await client.listTools();
+    const result = await client.callTool({
+      name: 'reject_agent_approval',
+      arguments: { id: 'ap_1', confirm: true },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ id: 'ap_1', status: 'REJECTED' });
+    expect(result.structuredContent).not.toHaveProperty('addedLater');
+    expect((result.structuredContent as { payload: object }).payload).not.toHaveProperty('cc');
+  });
+
+  it('kill_agent and reject_agent_approval on hosted still refuse without confirm: true, before any fetch', async () => {
+    const stub = stubFetch(() => json(200, {}));
+    const client = await connect(createApiToolServer(target(stub)));
+    for (const name of HOSTED_AGENT_WRITE_TOOLS) {
+      const result = await client.callTool({ name, arguments: { id: 'x_1' } });
+      expect(result.isError).toBe(true);
+    }
+    expect(stub.calls).toHaveLength(0);
   });
 
   it('get_template reaches the stub fetch as GET /v1/templates/<id> with the Bearer token', async () => {
@@ -312,6 +465,36 @@ describe('createApiToolServer()', () => {
     expect(stub.calls[0]?.method).toBe('GET');
     expect(new URL(stub.calls[0]?.url ?? '').pathname).toBe('/v1/templates/t_1');
     expect(stub.calls[0]?.authorization).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it('serves the connected-account tools and reaches the API as GET with the Bearer token', async () => {
+    const stub = stubFetch((call) =>
+      new URL(call.url).pathname === '/v1/connections'
+        ? json(200, { connections: [] })
+        : json(200, {
+            entries: [],
+            hasMore: false,
+            deniedAccountIds: [],
+            unreachableAccountIds: [],
+          })
+    );
+    const client = await connect(createApiToolServer(target(stub)));
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    for (const name of [
+      'list_aws_accounts',
+      'list_domains',
+      'get_domain',
+      'list_account_suppressions',
+    ]) {
+      expect(names).toContain(name);
+    }
+
+    await client.callTool({ name: 'list_aws_accounts', arguments: {} });
+    await client.callTool({ name: 'list_account_suppressions', arguments: { limit: 5 } });
+    expect(
+      stub.calls.map((c) => `${c.method} ${new URL(c.url).pathname}${new URL(c.url).search}`)
+    ).toEqual(['GET /v1/connections', 'GET /v1/suppressions?limit=5']);
+    expect(stub.calls.every((c) => c.authorization === `Bearer ${TOKEN}`)).toBe(true);
   });
 
   it('create_topic reaches fetch with no write gate', async () => {

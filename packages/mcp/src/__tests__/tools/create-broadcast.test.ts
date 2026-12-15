@@ -82,6 +82,7 @@ describe('create_broadcast', () => {
       createdAt: '2026-10-29T12:00:00.000Z',
     });
     expect(result.content[0].text).toContain('Nothing was sent');
+    expect(result.content[0].text).toContain('get_broadcast_content');
     expect(api.calls).toHaveLength(1);
     expect(api.calls[0].method).toBe('POST');
     expect(api.calls[0].path).toBe('/v1/batch/drafts');

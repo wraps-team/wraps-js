@@ -15,6 +15,7 @@ import { registerCreateTemplate } from './create-template.ts';
 import { registerCreateTopic } from './create-topic.ts';
 import { registerDeleteBrandKit } from './delete-brand-kit.ts';
 import { registerDeleteContact } from './delete-contact.ts';
+import { registerDeleteContacts } from './delete-contacts.ts';
 import { registerDeleteSegment } from './delete-segment.ts';
 import { registerDeleteTemplate } from './delete-template.ts';
 import { registerDeleteTopic } from './delete-topic.ts';
@@ -28,7 +29,10 @@ import { registerGetAccountHealth } from './get-account-health.ts';
 import { registerGetBrandKit } from './get-brand-kit.ts';
 import { registerGetBroadcast } from './get-broadcast.ts';
 import { registerGetBroadcastClicks } from './get-broadcast-clicks.ts';
+import { registerGetBroadcastContent } from './get-broadcast-content.ts';
 import { registerGetContact } from './get-contact.ts';
+import { registerGetDomain } from './get-domain.ts';
+import { registerGetEmailLog } from './get-email-log.ts';
 import { registerGetEmailMetrics } from './get-email-metrics.ts';
 import { registerGetEvent } from './get-event.ts';
 import { registerGetEventAnalytics } from './get-event-analytics.ts';
@@ -41,12 +45,16 @@ import { registerGetWorkflow } from './get-workflow.ts';
 import { registerGetWorkflowExecution } from './get-workflow-execution.ts';
 import { registerImportContacts } from './import-contacts.ts';
 import { registerKillAgent } from './kill-agent.ts';
+import { registerListAccountSuppressions } from './list-account-suppressions.ts';
 import { registerListAgentApprovals } from './list-agent-approvals.ts';
 import { registerListAgents } from './list-agents.ts';
+import { registerListAwsAccounts } from './list-aws-accounts.ts';
 import { registerListBrandKits } from './list-brand-kits.ts';
 import { registerListBroadcastRecipients } from './list-broadcast-recipients.ts';
 import { registerListBroadcasts } from './list-broadcasts.ts';
 import { registerListContacts } from './list-contacts.ts';
+import { registerListDomains } from './list-domains.ts';
+import { registerListEmailLogs } from './list-email-logs.ts';
 import { registerListEventNames } from './list-event-names.ts';
 import { registerListEvents } from './list-events.ts';
 import { registerListInboundEmails } from './list-inbound-emails.ts';
@@ -68,7 +76,9 @@ import { registerSetAgentPolicy } from './set-agent-policy.ts';
 import { registerSetContactTopics } from './set-contact-topics.ts';
 import { registerSetDefaultBrandKit } from './set-default-brand-kit.ts';
 import { registerTrackEvent } from './track-event.ts';
+import { registerTrackEvents } from './track-events.ts';
 import { registerTriggerWorkflow } from './trigger-workflow.ts';
+import { registerTriggerWorkflowForContacts } from './trigger-workflow-for-contacts.ts';
 import { registerUpdateBrandKit } from './update-brand-kit.ts';
 import { registerUpdateBroadcast } from './update-broadcast.ts';
 import { registerUpdateContact } from './update-contact.ts';
@@ -98,7 +108,8 @@ function withoutTools(server: McpServer, excluded: ReadonlySet<string>): McpServ
 /**
  * Register every tool that talks to the Wraps API (and only those: nothing here touches AWS
  * directly). Called by `registerAllTools` for stdio with `hosted: false`, and by the hosted
- * server with `hosted: true`, which leaves out the agent approval and lifecycle tools.
+ * server with `hosted: true`, which leaves out the agent tools that add capability
+ * (`approve_agent_approval`, `create_agent`, `set_agent_policy`).
  *
  * `excludeTools` names tools to leave unregistered. The template editor tools register when
  * `hosted` (visibility there is the host's call, through `excludeTools`) or when stdio sets
@@ -146,6 +157,7 @@ export function registerApiTools(
   registerDeleteTemplate(server, config);
   registerListBroadcasts(server, config);
   registerGetBroadcast(server, config);
+  registerGetBroadcastContent(server, config);
   registerListBroadcastRecipients(server, config);
   registerGetBroadcastClicks(server, config);
   registerCreateBroadcast(server, config);
@@ -168,25 +180,31 @@ export function registerApiTools(
   registerEnableWorkflowSchedule(server, config);
   registerDisableWorkflowSchedule(server, config);
   registerTriggerWorkflow(server, config);
+  // Bulk writes: one call acts on up to 100 contacts or events.
+  registerDeleteContacts(server, config);
+  registerTrackEvents(server, config);
+  registerTriggerWorkflowForContacts(server, config);
   registerRetryWorkflowExecution(server, config);
   registerCancelWorkflowExecution(server, config);
   registerListAgentApprovals(server, config);
   registerListAgents(server, config);
-  // Agent write tools: approving, rejecting and killing change who may send, so the hosted
-  // endpoint leaves them to the dashboard and the CLI (design Decision 2a). Stdio keeps them
-  // behind enforced mode.
-  if (!hosted && !config.enforcedMode) {
-    registerApproveAgentApproval(server, config);
-  }
-  if (!hosted && !config.enforcedMode) {
+  // Agent write tools (design Decision 2a, as amended). Killing an agent and rejecting a held
+  // send only take capability away, so the hosted endpoint serves them. Approving a send,
+  // creating an agent and setting a policy add capability: any key with `agents:write` could
+  // approve its own held send or loosen its own policy, so those stay off hosted. None of the
+  // five register in enforced mode.
+  if (!config.enforcedMode) {
+    registerKillAgent(server, config);
     registerRejectAgentApproval(server, config);
   }
   if (!hosted && !config.enforcedMode) {
+    registerApproveAgentApproval(server, config);
     registerCreateAgent(server, config);
-    registerKillAgent(server, config);
     registerSetAgentPolicy(server, config);
   }
   registerGetEmailMetrics(server, config);
+  registerListEmailLogs(server, config);
+  registerGetEmailLog(server, config);
   registerListInboundEmails(server, config);
   registerGetInboundEmail(server, config);
   registerListBrandKits(server, config);
@@ -197,4 +215,9 @@ export function registerApiTools(
   registerDeleteBrandKit(server, config);
   registerGetAccountHealth(server, config);
   registerEmailCheck(server, config);
+  // Connected AWS accounts, sending identities and the account-level suppression list.
+  registerListAwsAccounts(server, config);
+  registerListDomains(server, config);
+  registerGetDomain(server, config);
+  registerListAccountSuppressions(server, config);
 }

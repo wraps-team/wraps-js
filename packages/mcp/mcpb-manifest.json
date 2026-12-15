@@ -230,6 +230,10 @@
       "description": "Get the status and delivery counts of ONE broadcast by id."
     },
     {
+      "name": "get_broadcast_content",
+      "description": "Get what ONE broadcast sends: subject, sender, body, template id, audience and schedule. Use it before send_broadcast."
+    },
+    {
       "name": "list_broadcast_recipients",
       "description": "List the per-recipient outcome of one broadcast: who was sent to, and whether each send was delivered, bounced, suppressed, skipped (a required template variable was missing) or failed, with the error reason."
     },
@@ -314,6 +318,18 @@
       "description": "Start one run of an API-triggered workflow for one contact, so the workflow steps begin for that contact now."
     },
     {
+      "name": "delete_contacts",
+      "description": "Permanently delete up to 100 contacts by contact UUID in one call."
+    },
+    {
+      "name": "track_events",
+      "description": "Record up to 100 custom events in one call, each for one existing contact."
+    },
+    {
+      "name": "trigger_workflow_for_contacts",
+      "description": "Queue one run of an API-triggered workflow for each of up to 100 contacts in one call, so the workflow steps begin for each of them."
+    },
+    {
       "name": "retry_workflow_execution",
       "description": "Retry a failed workflow execution from the step where it failed."
     },
@@ -352,6 +368,14 @@
     {
       "name": "get_email_metrics",
       "description": "Get aggregate email sending metrics for this organization over a time window: sent, delivered, bounced (split into permanent, transient and undetermined), complained, suppressed, opened, clicked, failed, and an estimated costUsd."
+    },
+    {
+      "name": "list_email_logs",
+      "description": "List the sends in the Wraps send log for your organization (broadcasts, workflow sends and SDK sends whose delivery events reached Wraps), newest first, with status, recipient, subject and delivery times."
+    },
+    {
+      "name": "get_email_log",
+      "description": "Get the log entry of ONE send in the Wraps send log, by message id: status, channel, recipient, subject, which broadcast or workflow run made it, delivery, open, click and bounce times, and any error."
     },
     {
       "name": "list_inbound_emails",
@@ -404,6 +428,22 @@
     {
       "name": "render_template",
       "description": "Render a template to HTML and plain text with test data. Preview; needs WRAPS_MCP_EDITOR_TOOLS=1."
+    },
+    {
+      "name": "list_aws_accounts",
+      "description": "List the AWS accounts connected to the Wraps organization, with the Wraps id other tools take."
+    },
+    {
+      "name": "list_domains",
+      "description": "List the SES sending identities in the connected AWS accounts, with verification status. Up to 200 rows; truncated says when more matched."
+    },
+    {
+      "name": "get_domain",
+      "description": "Get the verification and DKIM detail of one SES sending identity in the connected AWS accounts."
+    },
+    {
+      "name": "list_account_suppressions",
+      "description": "List the SES account-level suppression list of the connected AWS accounts, paged with a cursor."
     }
   ]
 }
