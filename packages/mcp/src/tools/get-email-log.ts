@@ -28,7 +28,7 @@ const nullableString = z.string().nullable();
 const DetailFields = {
   id: z.string(),
   messageId: nullableString.describe(
-    'The provider message id. Null for queued and skipped workflow sends.'
+    'The provider message id. Null for queued and skipped sends.'
   ),
   status: z.string(),
   channel: z
@@ -58,11 +58,11 @@ const DetailFields = {
   bouncedAt: nullableString,
   complainedAt: nullableString,
   suppressedAt: nullableString,
-  error: nullableString.describe('Why the send failed or was skipped, when it did.'),
+  error: nullableString.describe('Why the send failed, when it did.'),
   bounceType: nullableString.describe('Permanent, Transient or Undetermined.'),
   bounceSubType: nullableString,
   clickedUrl: nullableString.describe(
-    'The link that was clicked, with its query string and fragment removed (they can carry a per-recipient token).'
+    'The link that was clicked, with its query string and fragment removed (they can carry a per-recipient token). A token in the path itself is not removed.'
   ),
   createdAt: z.string(),
 };
