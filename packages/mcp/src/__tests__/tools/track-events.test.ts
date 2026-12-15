@@ -91,6 +91,7 @@ describe('track_events', () => {
     expect(api.calls).toHaveLength(1);
     expect(api.calls[0]).toMatchObject({ method: 'POST', path: '/v1/events/batch' });
     expect(api.calls[0].body).toEqual({ events });
+    expect(api.calls[0].query).toEqual({});
     await client.close();
   });
 

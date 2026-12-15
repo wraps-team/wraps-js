@@ -74,8 +74,9 @@ describe('delete_contacts', () => {
     expect(result.structuredContent).toEqual({ deleted: 2 });
     expect(text(result)).toContain('Deleted 2 of 2 contact(s)');
     expect(api.calls).toHaveLength(1);
-    expect(api.calls[0]).toMatchObject({ method: 'DELETE', path: '/v1/contacts', query: {} });
+    expect(api.calls[0]).toMatchObject({ method: 'DELETE', path: '/v1/contacts' });
     expect(api.calls[0].body).toEqual({ ids: [A, B] });
+    expect(api.calls[0].query).toEqual({});
     expect(api.calls[0].headers.authorization).toBe('Bearer test-token-not-real');
     await client.close();
   });

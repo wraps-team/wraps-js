@@ -100,6 +100,7 @@ describe('trigger_workflow_for_contacts', () => {
     expect(api.calls).toHaveLength(1);
     expect(api.calls[0]).toMatchObject({ method: 'POST', path: PATH });
     expect(api.calls[0].body).toEqual({ contacts, data: { campaign: 'q4' } });
+    expect(api.calls[0].query).toEqual({});
     await client.close();
   });
 
