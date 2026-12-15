@@ -388,6 +388,22 @@
     {
       "name": "create_broadcast",
       "description": "Create a NEW broadcast as a draft."
+    },
+    {
+      "name": "check_send_status",
+      "description": "Check the outcome of a send that returned pending_approval. Enforced mode only."
+    },
+    {
+      "name": "get_template_tree",
+      "description": "Read a template as a tree of nodes, the view the template editor edits. Preview; needs WRAPS_MCP_EDITOR_TOOLS=1."
+    },
+    {
+      "name": "apply_template_ops",
+      "description": "Edit a template with the template editor's ops, staged as a pending draft unless commit is true. Preview; needs WRAPS_MCP_EDITOR_TOOLS=1."
+    },
+    {
+      "name": "render_template",
+      "description": "Render a template to HTML and plain text with test data. Preview; needs WRAPS_MCP_EDITOR_TOOLS=1."
     }
   ]
 }
