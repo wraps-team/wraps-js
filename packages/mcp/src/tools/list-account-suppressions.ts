@@ -49,7 +49,7 @@ const ListAccountSuppressionsOutputSchema = {
     .string()
     .optional()
     .describe('Pass it as cursor to read the next page. Absent on the last page.'),
-  hasMore: z.boolean().describe('True when a later page exists.'),
+  hasMore: z.boolean().describe('True when a later page may exist; the next page can be empty.'),
   deniedAccountIds: z
     .array(z.string())
     .describe(

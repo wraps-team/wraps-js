@@ -59,7 +59,9 @@ const ListDomainsOutputSchema = {
     .describe('One entry per account read, with whether it was reachable.'),
   totalBeforeCap: z
     .number()
-    .describe('Identities that matched the filters, before the cap of 200 rows was applied.'),
+    .describe(
+      'Identities that matched the filters, before the cap of 200 rows was applied. Counts only what the route read: at most 2,000 identities per account.'
+    ),
   truncated: z
     .boolean()
     .describe('True when more than 200 identities matched and only the first 200 are returned.'),
