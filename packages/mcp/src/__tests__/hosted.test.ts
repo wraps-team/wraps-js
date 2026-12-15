@@ -21,13 +21,10 @@ const BASE = 'https://api.wraps.test';
 const STDIO_TERMS =
   /WRAPS_WRITE_ENABLED|WRAPS_API_KEY|WRAPS_API_URL|WRAPS_ORG_ID|WRAPS_AGENT_ID|MCP config|wraps auth login|wraps selfhost login|restart the MCP server/;
 
-const AGENT_TOOLS = [
-  'approve_agent_approval',
-  'reject_agent_approval',
-  'create_agent',
-  'kill_agent',
-  'set_agent_policy',
-];
+/** Agent tools that add capability: a connected key could approve its own send or loosen its own policy. */
+const HOSTED_EXCLUDED_AGENT_TOOLS = ['approve_agent_approval', 'create_agent', 'set_agent_policy'];
+/** Agent tools that only take capability away, served hosted. */
+const HOSTED_AGENT_WRITE_TOOLS = ['kill_agent', 'reject_agent_approval'];
 const AWS_TOOLS = [
   'send_email',
   'list_recent_sends',
@@ -243,11 +240,11 @@ describe('toHostedText()', () => {
         'List approvals. Use status=PENDING to see sends waiting for approve_agent_approval or reject_agent_approval. Next.'
       )
     ).toBe(
-      'List approvals. Use status=PENDING to see sends waiting for approval; approve or reject them in the Wraps dashboard. Next.'
+      'List approvals. Use status=PENDING to see sends waiting for approval; reject one with reject_agent_approval, or approve it in the Wraps dashboard. Next.'
     );
     expect(
       toHostedText('List agents. Use the id from here with kill_agent and set_agent_policy. Next.')
-    ).toBe('List agents. Next.');
+    ).toBe('List agents. Use the id from here with kill_agent. Next.');
     expect(
       toHostedText(
         "Metrics. For one message's own events use get_email_event_log, and for individual sends use list_recent_sends. Next."
@@ -282,7 +279,7 @@ describe('toHostedText()', () => {
     const out = JSON.stringify(tools);
     expect(out).not.toMatch(STDIO_TERMS);
     // No excluded tool is named anywhere. A workflow step type "send_email" is not the tool.
-    const named = [...AGENT_TOOLS, ...AWS_TOOLS].filter((name) =>
+    const named = [...HOSTED_EXCLUDED_AGENT_TOOLS, ...AWS_TOOLS].filter((name) =>
       new RegExp(`\\b${name}\\b`).test(out.replaceAll('a send_email or send_sms step', ''))
     );
     expect(named).toEqual([]);
@@ -290,18 +287,96 @@ describe('toHostedText()', () => {
 });
 
 describe('createApiToolServer()', () => {
-  it('lists exactly the API-backed tools minus the five agent tools, plus the template editor tools', async () => {
+  it('lists exactly the API-backed tools minus the three capability-adding agent tools, plus the template editor tools', async () => {
     const client = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     const expected = [
-      ...stdioApiToolNames().filter((n) => !AGENT_TOOLS.includes(n)),
+      ...stdioApiToolNames().filter((n) => !HOSTED_EXCLUDED_AGENT_TOOLS.includes(n)),
       ...TEMPLATE_EDITOR_TOOLS,
     ].sort();
     expect(expected.length).toBeGreaterThan(0);
     expect(names).toEqual(expected);
-    for (const gone of [...AGENT_TOOLS, ...AWS_TOOLS]) {
+    for (const gone of [...HOSTED_EXCLUDED_AGENT_TOOLS, ...AWS_TOOLS]) {
       expect(names).not.toContain(gone);
     }
+  });
+
+  it('never serves approve_agent_approval, create_agent or set_agent_policy', async () => {
+    // Named here, not derived: any key with agents:write could approve its own held send or
+    // loosen its own policy, so adding one of these to hosted must fail a test.
+    const client = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    expect(names).not.toContain('approve_agent_approval');
+    expect(names).not.toContain('create_agent');
+    expect(names).not.toContain('set_agent_policy');
+    for (const name of HOSTED_AGENT_WRITE_TOOLS) {
+      expect(names).toContain(name);
+    }
+    const call = await client.callTool({
+      name: 'approve_agent_approval',
+      arguments: { id: 'ap_1', confirm: true },
+    });
+    expect(call.isError).toBe(true);
+  });
+
+  it('kill_agent reaches fetch as POST /v1/agents/<id>/kill with the Bearer token and no write gate', async () => {
+    const stub = stubFetch(() =>
+      json(200, {
+        agent: { id: 'ag_1', name: 'Support bot', status: 'KILLED' },
+        syncStatus: 'synced',
+      })
+    );
+    const client = await connect(createApiToolServer(target(stub)));
+    const result = await client.callTool({
+      name: 'kill_agent',
+      arguments: { id: 'ag_1', confirm: true },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(stub.calls).toHaveLength(1);
+    expect(stub.calls[0]?.method).toBe('POST');
+    expect(new URL(stub.calls[0]?.url ?? '').pathname).toBe('/v1/agents/ag_1/kill');
+    expect(stub.calls[0]?.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(result.structuredContent).toMatchObject({ id: 'ag_1', status: 'KILLED' });
+  });
+
+  it('reject_agent_approval reaches fetch as POST /v1/agents/approvals/<id>/reject with the Bearer token', async () => {
+    const stub = stubFetch(() =>
+      json(200, {
+        id: 'ap_1',
+        organizationId: 'org_1',
+        agentId: 'ag_1',
+        payload: { from: 'bot@example.com', to: 'user@example.com', subject: 'Hi' },
+        reason: null,
+        status: 'REJECTED',
+        decidedBy: 'user_1',
+        decidedAt: '2026-01-01T00:00:00.000Z',
+        messageId: null,
+        errorMessage: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      })
+    );
+    const client = await connect(createApiToolServer(target(stub)));
+    const result = await client.callTool({
+      name: 'reject_agent_approval',
+      arguments: { id: 'ap_1', confirm: true },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(stub.calls).toHaveLength(1);
+    expect(stub.calls[0]?.method).toBe('POST');
+    expect(new URL(stub.calls[0]?.url ?? '').pathname).toBe('/v1/agents/approvals/ap_1/reject');
+    expect(stub.calls[0]?.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(result.structuredContent).toMatchObject({ id: 'ap_1', status: 'REJECTED' });
+  });
+
+  it('kill_agent and reject_agent_approval on hosted still refuse without confirm: true, before any fetch', async () => {
+    const stub = stubFetch(() => json(200, {}));
+    const client = await connect(createApiToolServer(target(stub)));
+    for (const name of HOSTED_AGENT_WRITE_TOOLS) {
+      const result = await client.callTool({ name, arguments: { id: 'x_1' } });
+      expect(result.isError).toBe(true);
+    }
+    expect(stub.calls).toHaveLength(0);
   });
 
   it('get_template reaches the stub fetch as GET /v1/templates/<id> with the Bearer token', async () => {

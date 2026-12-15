@@ -21,16 +21,21 @@ const DROPPED_SENTENCES: RegExp[] = [
   new RegExp(`\\s*Set ${WRITE_FLAG}(?: to enable sending)?\\.`, 'g'),
   // "Not registered ... (WRAPS_AGENT_ID set) ..." : enforced mode does not exist when hosted.
   /\s*Not registered [^.]*\(WRAPS_AGENT_ID set\)[^.]*\./g,
-  // Pointers to tools the hosted server does not register (design Decision 2a, AWS-direct tools).
-  /\s*Use the id from here with kill_agent and set_agent_policy\./g,
+  // Pointers to AWS-direct tools, which the hosted server does not register.
   /\s*For one message's own events use get_email_event_log, and for individual sends use list_recent_sends\./g,
 ];
 
 /** Sentences rewritten, not dropped, because the caller still needs the rest of the point. */
 const REWRITTEN_SENTENCES: [RegExp, string][] = [
+  // Hosted serves kill_agent and reject_agent_approval but not set_agent_policy or
+  // approve_agent_approval (design Decision 2a, as amended).
+  [
+    /Use the id from here with kill_agent and set_agent_policy\./g,
+    'Use the id from here with kill_agent.',
+  ],
   [
     /Use status=PENDING to see sends waiting for approve_agent_approval or reject_agent_approval\./g,
-    'Use status=PENDING to see sends waiting for approval; approve or reject them in the Wraps dashboard.',
+    'Use status=PENDING to see sends waiting for approval; reject one with reject_agent_approval, or approve it in the Wraps dashboard.',
   ],
   [
     /Lookup: to check whether an address is suppressed, and why, call list_suppressions with `email` first; this tool does not look up or list\./g,

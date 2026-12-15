@@ -98,7 +98,8 @@ function withoutTools(server: McpServer, excluded: ReadonlySet<string>): McpServ
 /**
  * Register every tool that talks to the Wraps API (and only those: nothing here touches AWS
  * directly). Called by `registerAllTools` for stdio with `hosted: false`, and by the hosted
- * server with `hosted: true`, which leaves out the agent approval and lifecycle tools.
+ * server with `hosted: true`, which leaves out the agent tools that add capability
+ * (`approve_agent_approval`, `create_agent`, `set_agent_policy`).
  *
  * `excludeTools` names tools to leave unregistered. The template editor tools register when
  * `hosted` (visibility there is the host's call, through `excludeTools`) or when stdio sets
@@ -172,18 +173,18 @@ export function registerApiTools(
   registerCancelWorkflowExecution(server, config);
   registerListAgentApprovals(server, config);
   registerListAgents(server, config);
-  // Agent write tools: approving, rejecting and killing change who may send, so the hosted
-  // endpoint leaves them to the dashboard and the CLI (design Decision 2a). Stdio keeps them
-  // behind enforced mode.
-  if (!hosted && !config.enforcedMode) {
-    registerApproveAgentApproval(server, config);
-  }
-  if (!hosted && !config.enforcedMode) {
+  // Agent write tools (design Decision 2a, as amended). Killing an agent and rejecting a held
+  // send only take capability away, so the hosted endpoint serves them. Approving a send,
+  // creating an agent and setting a policy add capability: any key with `agents:write` could
+  // approve its own held send or loosen its own policy, so those stay off hosted. None of the
+  // five register in enforced mode.
+  if (!config.enforcedMode) {
+    registerKillAgent(server, config);
     registerRejectAgentApproval(server, config);
   }
   if (!hosted && !config.enforcedMode) {
+    registerApproveAgentApproval(server, config);
     registerCreateAgent(server, config);
-    registerKillAgent(server, config);
     registerSetAgentPolicy(server, config);
   }
   registerGetEmailMetrics(server, config);

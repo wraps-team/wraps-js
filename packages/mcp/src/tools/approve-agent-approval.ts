@@ -47,7 +47,7 @@ export function registerApproveAgentApproval(server: McpServer, config: MCPConfi
     'approve_agent_approval',
     {
       description:
-        'Approve one send that an agent asked to make and that was held for a human decision, so Wraps sends it now. Use list_agent_approvals with status=PENDING to find the id, and read the payload first. Requires confirm: true. Irreversible: the email is sent to the recipient as written and cannot be recalled. Requires an organization owner or admin, and WRAPS_WRITE_ENABLED=true. Pagination: none; this acts on a single record and returns that record. Truncation: not applicable, nothing is cut and hasMore is never set. Not registered when this server runs as an enforced agent (WRAPS_AGENT_ID set): a leashed agent cannot approve its own sends.',
+        'Approve one send that an agent asked to make and that was held for a human decision, so Wraps sends it now. Use list_agent_approvals with status=PENDING to find the id, and read the payload first. Requires confirm: true. Irreversible: the email is sent to the recipient as written and cannot be recalled. Requires WRAPS_WRITE_ENABLED=true. Requires an API key with the agents:write scope, or a Wraps CLI login session as an organization owner or admin; otherwise the call fails with 403. Pagination: none; this acts on a single record and returns that record. Truncation: not applicable, nothing is cut and hasMore is never set. Not registered when this server runs as an enforced agent (WRAPS_AGENT_ID set): a leashed agent cannot approve its own sends.',
       inputSchema: ApproveAgentApprovalInput,
       outputSchema: ApprovalRecord,
       annotations: { readOnlyHint: false, destructiveHint: true },

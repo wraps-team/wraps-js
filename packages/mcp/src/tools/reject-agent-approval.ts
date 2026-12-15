@@ -46,7 +46,7 @@ export function registerRejectAgentApproval(server: McpServer, config: MCPConfig
     'reject_agent_approval',
     {
       description:
-        'Reject one send that an agent asked to make and that was held for a human decision, so it is never delivered. Use list_agent_approvals with status=PENDING to find the id. Requires confirm: true. Irreversible: a rejected approval is final and cannot be approved later; the agent must ask again for a new send. Requires an organization owner or admin, and WRAPS_WRITE_ENABLED=true. Pagination: none; this acts on a single record and returns that record. Truncation: not applicable, nothing is cut and hasMore is never set. Not registered when this server runs as an enforced agent (WRAPS_AGENT_ID set): a leashed agent cannot approve or reject its own sends.',
+        'Reject one send that an agent asked to make and that was held for a human decision, so it is never delivered. Use list_agent_approvals with status=PENDING to find the id. Requires confirm: true. Irreversible: a rejected approval is final and cannot be approved later; the agent must ask again for a new send. Requires WRAPS_WRITE_ENABLED=true. Requires an API key with the agents:write scope, or a Wraps CLI login session as an organization owner or admin; otherwise the call fails with 403. Pagination: none; this acts on a single record and returns that record. Truncation: not applicable, nothing is cut and hasMore is never set. Not registered when this server runs as an enforced agent (WRAPS_AGENT_ID set): a leashed agent cannot approve or reject its own sends.',
       inputSchema: RejectAgentApprovalInput,
       outputSchema: ApprovalRecord,
       annotations: { readOnlyHint: false, destructiveHint: true },
