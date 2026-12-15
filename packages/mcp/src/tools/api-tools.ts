@@ -15,6 +15,7 @@ import { registerCreateTemplate } from './create-template.ts';
 import { registerCreateTopic } from './create-topic.ts';
 import { registerDeleteBrandKit } from './delete-brand-kit.ts';
 import { registerDeleteContact } from './delete-contact.ts';
+import { registerDeleteContacts } from './delete-contacts.ts';
 import { registerDeleteSegment } from './delete-segment.ts';
 import { registerDeleteTemplate } from './delete-template.ts';
 import { registerDeleteTopic } from './delete-topic.ts';
@@ -75,7 +76,9 @@ import { registerSetAgentPolicy } from './set-agent-policy.ts';
 import { registerSetContactTopics } from './set-contact-topics.ts';
 import { registerSetDefaultBrandKit } from './set-default-brand-kit.ts';
 import { registerTrackEvent } from './track-event.ts';
+import { registerTrackEvents } from './track-events.ts';
 import { registerTriggerWorkflow } from './trigger-workflow.ts';
+import { registerTriggerWorkflowForContacts } from './trigger-workflow-for-contacts.ts';
 import { registerUpdateBrandKit } from './update-brand-kit.ts';
 import { registerUpdateBroadcast } from './update-broadcast.ts';
 import { registerUpdateContact } from './update-contact.ts';
@@ -176,6 +179,10 @@ export function registerApiTools(
   registerEnableWorkflowSchedule(server, config);
   registerDisableWorkflowSchedule(server, config);
   registerTriggerWorkflow(server, config);
+  // Bulk writes: one call acts on up to 100 contacts or events.
+  registerDeleteContacts(server, config);
+  registerTrackEvents(server, config);
+  registerTriggerWorkflowForContacts(server, config);
   registerRetryWorkflowExecution(server, config);
   registerCancelWorkflowExecution(server, config);
   registerListAgentApprovals(server, config);
