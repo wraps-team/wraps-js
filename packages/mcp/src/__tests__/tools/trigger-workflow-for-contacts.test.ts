@@ -267,8 +267,29 @@ describe('trigger_workflow_for_contacts', () => {
     expect(text(result)).toContain('HTTP 500');
     expect(text(result)).toContain('may have queued runs for some of these contacts');
     expect(text(result)).toContain(
-      'Check list_workflow_executions before retrying, and never resend the whole list'
+      'check list_workflow_executions before retrying, and never resend the whole list'
     );
+    await client.close();
+  });
+
+  it('on a 403 refusal says no run was queued', async () => {
+    mockApi([
+      {
+        method: 'POST',
+        path: PATH,
+        status: 403,
+        body: { error: 'Forbidden', message: 'Missing workflows:write' },
+      },
+    ]);
+    const client = await open();
+
+    const result = await client.callTool({
+      name: NAME,
+      arguments: { workflowId: 'wf_1', contacts: CONTACTS, confirm: true },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('After an HTTP 4xx refusal no run was queued.');
     await client.close();
   });
 

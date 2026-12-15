@@ -174,6 +174,9 @@ describe('track_events', () => {
 
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
+    const text = (result.content as Array<{ text: string }>)[0]?.text ?? '';
+    expect(text).toContain('After an HTTP 4xx refusal nothing was recorded.');
+    expect(text).toMatch(/If this was a timeout[^.]*never resend the whole list\./);
     await client.close();
   });
 
@@ -294,7 +297,7 @@ describe('track_events', () => {
     expect(text(result)).toContain('HTTP 500');
     expect(text(result)).toContain('may have recorded some of these events');
     expect(text(result)).toContain(
-      'Check list_events before retrying, and never resend the whole list'
+      'check list_events before retrying, and never resend the whole list'
     );
     await client.close();
   });

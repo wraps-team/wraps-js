@@ -18,7 +18,7 @@ import { withUnknownOutcome } from './unknown-outcome.ts';
 const MAX_CONTACTS = 100;
 
 const UNKNOWN_OUTCOME =
-  'If this was a timeout, a network failure or a server error (HTTP 5xx), the API may have queued runs for some of these contacts before it failed. Check list_workflow_executions before retrying, and never resend the whole list.';
+  'If this was a timeout, a network failure or a server error (HTTP 5xx), the API may have queued runs for some of these contacts before it failed: check list_workflow_executions before retrying, and never resend the whole list. After an HTTP 4xx refusal no run was queued.';
 
 interface TriggerBatchResponse {
   success: boolean;

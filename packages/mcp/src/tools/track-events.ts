@@ -15,7 +15,7 @@ import { withUnknownOutcome } from './unknown-outcome.ts';
  */
 
 const UNKNOWN_OUTCOME =
-  'If this was a timeout, a network failure or a server error (HTTP 5xx), the API may have recorded some of these events, and started or resumed workflows, before it failed. Check list_events before retrying, and never resend the whole list.';
+  'If this was a timeout, a network failure or a server error (HTTP 5xx), the API may have recorded some of these events, and started or resumed workflows, before it failed: check list_events before retrying, and never resend the whole list. After an HTTP 4xx refusal nothing was recorded.';
 
 const MAX_EVENTS = 100;
 
