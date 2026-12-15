@@ -252,7 +252,9 @@ describe('toHostedText()', () => {
       toHostedText(
         "Metrics. For one message's own events use get_email_event_log, and for individual sends use list_recent_sends. Next."
       )
-    ).toBe('Metrics. Next.');
+    ).toBe(
+      'Metrics. For the individual sends Wraps made use list_email_logs, and for one send use get_email_log. Next.'
+    );
     expect(
       toHostedText(
         'Remove it. Lookup: to check whether an address is suppressed, and why, call list_suppressions with `email` first; this tool does not look up or list. Next.'

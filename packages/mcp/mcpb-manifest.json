@@ -354,6 +354,14 @@
       "description": "Get aggregate email sending metrics for this organization over a time window: sent, delivered, bounced (split into permanent, transient and undetermined), complained, suppressed, opened, clicked, failed, and an estimated costUsd."
     },
     {
+      "name": "list_email_logs",
+      "description": "List the emails Wraps sent for your organization (broadcasts, workflow sends and transactional sends made through Wraps), newest first, with status, recipient, subject and delivery times."
+    },
+    {
+      "name": "get_email_log",
+      "description": "Get the log entry of ONE email that Wraps sent, by message id: status, recipient, subject, which broadcast or workflow made it, delivery, open, click and bounce times, and any error."
+    },
+    {
       "name": "list_inbound_emails",
       "description": "List one page of parsed inbound emails that the customer's SES inbound bucket received, across the organization's connected AWS accounts."
     },
