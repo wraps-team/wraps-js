@@ -19,7 +19,7 @@ const AddSuppressionInput = {
     .min(1)
     .max(128)
     .describe(
-      'Required. The Wraps id of the connected AWS account whose suppression list receives the addresses: a UUID from the account record (the awsAccountId field the domains and account-health routes return), NOT the 12-digit AWS account number. The API checks it belongs to this organization.'
+      'Required. The Wraps id of the connected AWS account whose suppression list receives the addresses: a UUID from the account record (the id field of list_aws_accounts), NOT the 12-digit AWS account number. The API checks it belongs to this organization.'
     ),
   reason: z
     .enum(['BOUNCE', 'COMPLAINT'])

@@ -13,7 +13,7 @@ const GetAccountHealthInputSchema = {
     .max(36)
     .optional()
     .describe(
-      'Optional. The Wraps id of one connected AWS account: a UUID, the awsAccountId field of the account-health output, NOT the 12-digit AWS account number. Omit it to get every connected account and the organization-wide rollup.'
+      'Optional. The Wraps id of one connected AWS account: a UUID, the id field of list_aws_accounts (the awsAccountId field of the output here), NOT the 12-digit AWS account number. Omit it to get every connected account and the organization-wide rollup.'
     ),
 };
 

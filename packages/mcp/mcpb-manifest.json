@@ -416,6 +416,22 @@
     {
       "name": "render_template",
       "description": "Render a template to HTML and plain text with test data. Preview; needs WRAPS_MCP_EDITOR_TOOLS=1."
+    },
+    {
+      "name": "list_aws_accounts",
+      "description": "List the AWS accounts connected to the Wraps organization, with the Wraps id other tools take."
+    },
+    {
+      "name": "list_domains",
+      "description": "List the SES sending identities in the connected AWS accounts, with verification status. Up to 200 rows; truncated says when more matched."
+    },
+    {
+      "name": "get_domain",
+      "description": "Get the verification and DKIM detail of one SES sending identity in the connected AWS accounts."
+    },
+    {
+      "name": "list_account_suppressions",
+      "description": "List the SES account-level suppression list of the connected AWS accounts, paged with a cursor."
     }
   ]
 }

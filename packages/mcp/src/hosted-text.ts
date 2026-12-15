@@ -37,7 +37,7 @@ const REWRITTEN_SENTENCES: [RegExp, string][] = [
   ],
   [
     /Lookup: to check whether an address is suppressed, and why, call list_suppressions with `email` first; this tool does not look up or list\./g,
-    'This tool does not look up or list suppressions.',
+    'To see which addresses are suppressed, call list_account_suppressions; this tool does not look up or list suppressions.',
   ],
 ];
 
