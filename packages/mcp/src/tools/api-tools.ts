@@ -30,6 +30,7 @@ import { registerGetBroadcast } from './get-broadcast.ts';
 import { registerGetBroadcastClicks } from './get-broadcast-clicks.ts';
 import { registerGetBroadcastContent } from './get-broadcast-content.ts';
 import { registerGetContact } from './get-contact.ts';
+import { registerGetEmailLog } from './get-email-log.ts';
 import { registerGetEmailMetrics } from './get-email-metrics.ts';
 import { registerGetEvent } from './get-event.ts';
 import { registerGetEventAnalytics } from './get-event-analytics.ts';
@@ -48,6 +49,7 @@ import { registerListBrandKits } from './list-brand-kits.ts';
 import { registerListBroadcastRecipients } from './list-broadcast-recipients.ts';
 import { registerListBroadcasts } from './list-broadcasts.ts';
 import { registerListContacts } from './list-contacts.ts';
+import { registerListEmailLogs } from './list-email-logs.ts';
 import { registerListEventNames } from './list-event-names.ts';
 import { registerListEvents } from './list-events.ts';
 import { registerListInboundEmails } from './list-inbound-emails.ts';
@@ -189,6 +191,8 @@ export function registerApiTools(
     registerSetAgentPolicy(server, config);
   }
   registerGetEmailMetrics(server, config);
+  registerListEmailLogs(server, config);
+  registerGetEmailLog(server, config);
   registerListInboundEmails(server, config);
   registerGetInboundEmail(server, config);
   registerListBrandKits(server, config);
