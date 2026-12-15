@@ -230,6 +230,10 @@
       "description": "Get the status and delivery counts of ONE broadcast by id."
     },
     {
+      "name": "get_broadcast_content",
+      "description": "Get what ONE broadcast sends: subject, sender, body, template id, audience and schedule. Use it before send_broadcast."
+    },
+    {
       "name": "list_broadcast_recipients",
       "description": "List the per-recipient outcome of one broadcast: who was sent to, and whether each send was delivered, bounced, suppressed, skipped (a required template variable was missing) or failed, with the error reason."
     },

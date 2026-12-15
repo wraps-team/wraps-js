@@ -28,6 +28,7 @@ import { registerGetAccountHealth } from './get-account-health.ts';
 import { registerGetBrandKit } from './get-brand-kit.ts';
 import { registerGetBroadcast } from './get-broadcast.ts';
 import { registerGetBroadcastClicks } from './get-broadcast-clicks.ts';
+import { registerGetBroadcastContent } from './get-broadcast-content.ts';
 import { registerGetContact } from './get-contact.ts';
 import { registerGetEmailMetrics } from './get-email-metrics.ts';
 import { registerGetEvent } from './get-event.ts';
@@ -146,6 +147,7 @@ export function registerApiTools(
   registerDeleteTemplate(server, config);
   registerListBroadcasts(server, config);
   registerGetBroadcast(server, config);
+  registerGetBroadcastContent(server, config);
   registerListBroadcastRecipients(server, config);
   registerGetBroadcastClicks(server, config);
   registerCreateBroadcast(server, config);
