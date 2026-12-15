@@ -369,6 +369,42 @@ describe('createApiToolServer()', () => {
     expect(result.structuredContent).toMatchObject({ id: 'ap_1', status: 'REJECTED' });
   });
 
+  it('reject_agent_approval passes a validating client when the API adds fields the output schema does not list', async () => {
+    const stub = stubFetch(() =>
+      json(200, {
+        id: 'ap_1',
+        organizationId: 'org_1',
+        agentId: 'ag_1',
+        payload: {
+          from: 'bot@example.com',
+          to: 'user@example.com',
+          subject: 'Hi',
+          cc: 'x@example.com',
+        },
+        reason: null,
+        status: 'REJECTED',
+        decidedBy: 'user_1',
+        decidedAt: '2026-01-01T00:00:00.000Z',
+        messageId: null,
+        errorMessage: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        addedLater: 'a field a newer API returns',
+      })
+    );
+    const client = await connect(createApiToolServer(target(stub)));
+    // listTools caches each tool's output schema; callTool then validates structuredContent.
+    await client.listTools();
+    const result = await client.callTool({
+      name: 'reject_agent_approval',
+      arguments: { id: 'ap_1', confirm: true },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ id: 'ap_1', status: 'REJECTED' });
+    expect(result.structuredContent).not.toHaveProperty('addedLater');
+    expect((result.structuredContent as { payload: object }).payload).not.toHaveProperty('cc');
+  });
+
   it('kill_agent and reject_agent_approval on hosted still refuse without confirm: true, before any fetch', async () => {
     const stub = stubFetch(() => json(200, {}));
     const client = await connect(createApiToolServer(target(stub)));

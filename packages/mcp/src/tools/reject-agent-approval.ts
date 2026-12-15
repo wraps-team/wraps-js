@@ -73,7 +73,9 @@ export function registerRejectAgentApproval(server: McpServer, config: MCPConfig
         return result.error;
       }
 
-      const record = result.data;
+      // Parse, not pass through: the output schema forbids extra keys, so a field a newer API
+      // adds would make a validating client reject the result. Parsing strips it.
+      const record = ApprovalRecord.parse(result.data);
       return textResult(
         `Rejected ${record.id}: the send to ${record.payload.to} will not be delivered.`,
         record
