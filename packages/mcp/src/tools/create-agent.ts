@@ -66,7 +66,7 @@ export function registerCreateAgent(server: McpServer, config: MCPConfig): void 
     'create_agent',
     {
       description:
-        "Create one leashed agent: a named sender with its own email address and a send policy (hourly and daily caps and recipient allowlists). The agent starts ACTIVE. This records the agent in Wraps only; it does not create the AWS resources it sends through, which are deployed with the CLI (wraps email agent create). Requires WRAPS_WRITE_ENABLED=true. Requires an organization owner or admin: an API key follows its creator's current role, so a 403 means the key's creator is not an owner or admin now. Fails with 409 when the name or the email address already exists in this organization. Pagination: none; this creates one record. Truncation: not applicable, nothing is cut and hasMore is never set.",
+        'Create one leashed agent: a named sender with its own email address and a send policy (hourly and daily caps and recipient allowlists). The agent starts ACTIVE. This records the agent in Wraps only; it does not create the AWS resources it sends through, which are deployed with the CLI (wraps email agent create). Requires WRAPS_WRITE_ENABLED=true. Requires an API key with the agents:write scope, or a Wraps CLI login session as an organization owner or admin; otherwise the call fails with 403. Fails with 409 when the name or the email address already exists in this organization. Pagination: none; this creates one record. Truncation: not applicable, nothing is cut and hasMore is never set.',
       inputSchema: CreateAgentInput,
       outputSchema: CreateAgentOutput,
       annotations: { readOnlyHint: false, destructiveHint: false },
