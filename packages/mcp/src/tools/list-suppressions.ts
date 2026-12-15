@@ -80,7 +80,7 @@ export function registerListSuppressions(server: McpServer, config: MCPConfig): 
     'list_suppressions',
     {
       description:
-        'List addresses on your AWS SES account-level suppression list, or check a single address with `email`. SES silently drops mail to suppressed addresses, and sending to them damages your sending reputation, so check before sending to an address you have not sent to recently. To determine whether one specific address is suppressed, always pass `email` — that is an exact lookup. The listing is paginated and states explicitly when it is truncated; a truncated listing is never proof that an address is unsuppressed. Optionally filter the listing by reason (BOUNCE or COMPLAINT).',
+        'List addresses on your AWS SES account-level suppression list, or check a single address with `email`. SES silently drops mail to suppressed addresses, and sending to them damages your sending reputation, so check before sending to an address you have not sent to recently. To determine whether one specific address is suppressed, always pass `email` — that is an exact lookup. The listing is paginated and states explicitly when it is truncated; a truncated listing is never proof that an address is unsuppressed. Optionally filter the listing by reason (BOUNCE or COMPLAINT). It reads the AWS account your local credentials point at; list_account_suppressions reads the AWS accounts connected to your Wraps organization.',
       inputSchema: ListSuppressionsInputSchema,
       outputSchema: ListSuppressionsOutputSchema,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },

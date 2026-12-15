@@ -29,6 +29,7 @@ import { registerGetBrandKit } from './get-brand-kit.ts';
 import { registerGetBroadcast } from './get-broadcast.ts';
 import { registerGetBroadcastClicks } from './get-broadcast-clicks.ts';
 import { registerGetContact } from './get-contact.ts';
+import { registerGetDomain } from './get-domain.ts';
 import { registerGetEmailMetrics } from './get-email-metrics.ts';
 import { registerGetEvent } from './get-event.ts';
 import { registerGetEventAnalytics } from './get-event-analytics.ts';
@@ -41,12 +42,15 @@ import { registerGetWorkflow } from './get-workflow.ts';
 import { registerGetWorkflowExecution } from './get-workflow-execution.ts';
 import { registerImportContacts } from './import-contacts.ts';
 import { registerKillAgent } from './kill-agent.ts';
+import { registerListAccountSuppressions } from './list-account-suppressions.ts';
 import { registerListAgentApprovals } from './list-agent-approvals.ts';
 import { registerListAgents } from './list-agents.ts';
+import { registerListAwsAccounts } from './list-aws-accounts.ts';
 import { registerListBrandKits } from './list-brand-kits.ts';
 import { registerListBroadcastRecipients } from './list-broadcast-recipients.ts';
 import { registerListBroadcasts } from './list-broadcasts.ts';
 import { registerListContacts } from './list-contacts.ts';
+import { registerListDomains } from './list-domains.ts';
 import { registerListEventNames } from './list-event-names.ts';
 import { registerListEvents } from './list-events.ts';
 import { registerListInboundEmails } from './list-inbound-emails.ts';
@@ -197,4 +201,9 @@ export function registerApiTools(
   registerDeleteBrandKit(server, config);
   registerGetAccountHealth(server, config);
   registerEmailCheck(server, config);
+  // Connected AWS accounts, sending identities and the account-level suppression list.
+  registerListAwsAccounts(server, config);
+  registerListDomains(server, config);
+  registerGetDomain(server, config);
+  registerListAccountSuppressions(server, config);
 }

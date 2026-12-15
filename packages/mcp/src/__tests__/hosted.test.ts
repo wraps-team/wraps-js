@@ -257,7 +257,9 @@ describe('toHostedText()', () => {
       toHostedText(
         'Remove it. Lookup: to check whether an address is suppressed, and why, call list_suppressions with `email` first; this tool does not look up or list. Next.'
       )
-    ).toBe('Remove it. This tool does not look up or list suppressions. Next.');
+    ).toBe(
+      'Remove it. To see which addresses are suppressed, call list_account_suppressions; this tool does not look up or list suppressions. Next.'
+    );
   });
 
   it('rewrites the stdio role and scope hint to the hosted wording', () => {
@@ -287,6 +289,24 @@ describe('toHostedText()', () => {
     );
     expect(named).toEqual([]);
   });
+
+  it('points hosted remove_suppression at list_account_suppressions, and never at the stdio list_suppressions', async () => {
+    const hosted = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
+    const { tools } = await hosted.listTools();
+    const description = tools.find((t) => t.name === 'remove_suppression')?.description ?? '';
+    expect(description).toContain('call list_account_suppressions');
+    expect(description).toContain('this tool does not look up or list suppressions');
+    expect(description).not.toMatch(/\blist_suppressions\b/);
+  });
+
+  it('names list_aws_accounts as the source of the awsAccountId in the suppression write tools', async () => {
+    const hosted = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
+    const { tools } = await hosted.listTools();
+    for (const name of ['add_suppression', 'remove_suppression']) {
+      const schema = JSON.stringify(tools.find((t) => t.name === name)?.inputSchema);
+      expect(schema, name).toContain('the id field of list_aws_accounts');
+    }
+  });
 });
 
 describe('createApiToolServer()', () => {
@@ -312,6 +332,36 @@ describe('createApiToolServer()', () => {
     expect(stub.calls[0]?.method).toBe('GET');
     expect(new URL(stub.calls[0]?.url ?? '').pathname).toBe('/v1/templates/t_1');
     expect(stub.calls[0]?.authorization).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it('serves the connected-account tools and reaches the API as GET with the Bearer token', async () => {
+    const stub = stubFetch((call) =>
+      new URL(call.url).pathname === '/v1/connections'
+        ? json(200, { connections: [] })
+        : json(200, {
+            entries: [],
+            hasMore: false,
+            deniedAccountIds: [],
+            unreachableAccountIds: [],
+          })
+    );
+    const client = await connect(createApiToolServer(target(stub)));
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    for (const name of [
+      'list_aws_accounts',
+      'list_domains',
+      'get_domain',
+      'list_account_suppressions',
+    ]) {
+      expect(names).toContain(name);
+    }
+
+    await client.callTool({ name: 'list_aws_accounts', arguments: {} });
+    await client.callTool({ name: 'list_account_suppressions', arguments: { limit: 5 } });
+    expect(
+      stub.calls.map((c) => `${c.method} ${new URL(c.url).pathname}${new URL(c.url).search}`)
+    ).toEqual(['GET /v1/connections', 'GET /v1/suppressions?limit=5']);
+    expect(stub.calls.every((c) => c.authorization === `Bearer ${TOKEN}`)).toBe(true);
   });
 
   it('create_topic reaches fetch with no write gate', async () => {
