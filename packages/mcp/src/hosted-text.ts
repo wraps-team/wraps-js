@@ -29,6 +29,11 @@ const DROPPED_SENTENCES: RegExp[] = [
 const REWRITTEN_SENTENCES: [RegExp, string][] = [
   // Hosted serves kill_agent and reject_agent_approval but not set_agent_policy or
   // approve_agent_approval (design Decision 2a, as amended).
+  // Hosted callers hold an API key, never a CLI login session.
+  [
+    /Requires an API key with the agents:write scope, or a Wraps CLI login session as an organization owner or admin; otherwise the call fails with 403\./g,
+    'Requires an API key with the agents:write scope; otherwise the call fails with 403.',
+  ],
   [
     /Use the id from here with kill_agent and set_agent_policy\./g,
     'Use the id from here with kill_agent.',

@@ -257,6 +257,26 @@ describe('toHostedText()', () => {
     ).toBe('Remove it. This tool does not look up or list suppressions. Next.');
   });
 
+  it('words the agent write requirement for an API key only', () => {
+    expect(
+      toHostedText(
+        'Kill it. Requires an API key with the agents:write scope, or a Wraps CLI login session as an organization owner or admin; otherwise the call fails with 403. Next.'
+      )
+    ).toBe(
+      'Kill it. Requires an API key with the agents:write scope; otherwise the call fails with 403. Next.'
+    );
+  });
+
+  it('kill_agent and reject_agent_approval tell a hosted caller the key scope, not a login session', async () => {
+    const client = await connect(createApiToolServer(target(stubFetch(() => json(200, {})))));
+    const { tools } = await client.listTools();
+    for (const name of HOSTED_AGENT_WRITE_TOOLS) {
+      const description = tools.find((t) => t.name === name)?.description ?? '';
+      expect(description).toContain('Requires an API key with the agents:write scope');
+      expect(description).not.toMatch(/session|owner or admin/);
+    }
+  });
+
   it('rewrites the stdio role and scope hint to the hosted wording', () => {
     expect(
       toHostedText(
