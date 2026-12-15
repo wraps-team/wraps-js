@@ -30,13 +30,11 @@ const GetBroadcastContentOutputSchema = {
   templateId: z
     .string()
     .nullable()
-    .describe(
-      'Set when the broadcast sends a template. Read the body with get_template or render_template.'
-    ),
+    .describe('Set when the broadcast sends a template. Read the body with get_template.'),
   htmlContent: z
     .string()
     .nullable()
-    .describe(`Raw HTML body, cut to the first ${HTML_CONTENT_LIMIT} characters.`),
+    .describe(`Raw HTML body, cut to at most ${HTML_CONTENT_LIMIT} characters.`),
   htmlLength: z
     .number()
     .describe('Full length of htmlContent in characters; 0 when there is none.'),
@@ -96,7 +94,7 @@ export function registerGetBroadcastContent(server: McpServer, config: MCPConfig
   server.registerTool(
     'get_broadcast_content',
     {
-      description: `Get what ONE broadcast sends: subject, sender, reply-to, HTML and plain-text body (or the SMS body and sender id), template id and variable mappings, audience (audienceType, topicId, segmentId), AWS account and schedule. Works for every status, so you can also check what a sent broadcast contained. Use it before send_broadcast, and after create_broadcast or update_broadcast, to confirm the draft says what the user agreed to. For counts and status use get_broadcast. It returns a single record, not a paginated list. Truncation: htmlContent is cut to the first ${HTML_CONTENT_LIMIT} characters; htmlLength holds the full length and htmlTruncated is true when it was cut. Every other field is returned in full. For a template-based broadcast (templateId is set) the body lives in the template: read it with get_template or render_template.`,
+      description: `Get what ONE broadcast sends: subject, sender, reply-to, HTML and plain-text body (or the SMS body and sender id), template id and variable mappings, audience (audienceType, topicId, segmentId), AWS account and schedule. Works for every status, so you can also check what a sent broadcast contained. Use it before send_broadcast, and after create_broadcast or update_broadcast, to confirm the draft says what the user agreed to. For counts and status use get_broadcast. It returns a single record, not a paginated list. Truncation: htmlContent is cut to at most ${HTML_CONTENT_LIMIT} characters; htmlLength holds the full length and htmlTruncated is true when it was cut. Every other field is returned in full. For a template-based broadcast (templateId is set) the body lives in the template: read it with get_template. The send uses the template's published version, while get_template shows the latest saved one, so check its status and publishedAt against updatedAt.`,
       inputSchema: GetBroadcastContentInputSchema,
       outputSchema: GetBroadcastContentOutputSchema,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -125,10 +123,10 @@ export function registerGetBroadcastContent(server: McpServer, config: MCPConfig
           : `Broadcast ${b.id} (${b.name ?? 'unnamed'}) is ${b.status}, subject "${b.subject ?? ''}" from ${b.from ?? 'no sender'}.`;
       const notes = [
         templateId
-          ? `It sends template ${templateId}; use get_template or render_template to see the body.`
+          ? `It sends template ${templateId}; use get_template to see the body (it sends the published version).`
           : '',
         htmlTruncated
-          ? `htmlContent was cut to ${HTML_CONTENT_LIMIT} of ${htmlLength} characters.`
+          ? `htmlContent was cut to at most ${HTML_CONTENT_LIMIT} of ${htmlLength} characters.`
           : '',
       ].filter(Boolean);
 

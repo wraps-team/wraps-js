@@ -1,5 +1,7 @@
-import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createApiToolServer } from '../../api-tools.ts';
 import { registerGetBroadcastContent } from '../../tools/get-broadcast-content.ts';
 import { connectTool, makeApiConfig, mockApi } from '../helpers/mock-api.ts';
 
@@ -125,6 +127,7 @@ describe('get_broadcast_content', () => {
     const result = await call(client);
 
     expect(result.structuredContent?.htmlContent).toBe('a'.repeat(49_999));
+    expect(result.structuredContent?.htmlLength).toBe(html.length);
     expect(result.structuredContent?.htmlTruncated).toBe(true);
   });
 
@@ -148,6 +151,7 @@ describe('get_broadcast_content', () => {
     });
     expect(result.content[0].text).toContain('template tpl_9');
     expect(result.content[0].text).toContain('get_template');
+    expect(result.content[0].text).not.toContain('render_template');
   });
 
   it('returns the SMS body and sender id', async () => {
@@ -179,6 +183,26 @@ describe('get_broadcast_content', () => {
       subject: null,
       htmlContent: null,
     });
+  });
+
+  it('is in the hosted tool list, read-only', async () => {
+    const server = createApiToolServer({
+      token: 'test-token-not-real',
+      tokenType: 'api-key',
+      apiBase: 'https://api.wraps.test',
+      source: 'hosted',
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    client = new Client({ name: 'test-client', version: '1.0.0' });
+    await client.connect(clientTransport);
+
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === 'get_broadcast_content');
+
+    expect(tool).toBeDefined();
+    expect(tool?.annotations?.readOnlyHint).toBe(true);
+    expect(tool?.description).not.toContain('render_template');
   });
 
   it('maps a 404 from the API to a not-found tool error that says what to check', async () => {
