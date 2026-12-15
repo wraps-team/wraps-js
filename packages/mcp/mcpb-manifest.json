@@ -323,7 +323,7 @@
     },
     {
       "name": "trigger_workflow_for_contacts",
-      "description": "Start one run of an API-triggered workflow for each of up to 100 contacts in one call, so the workflow steps begin for each of them now."
+      "description": "Queue one run of an API-triggered workflow for each of up to 100 contacts in one call, so the workflow steps begin for each of them."
     },
     {
       "name": "retry_workflow_execution",

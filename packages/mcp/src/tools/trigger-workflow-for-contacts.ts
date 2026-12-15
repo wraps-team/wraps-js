@@ -4,6 +4,7 @@ import { apiRequest, errorResult, seg, textResult } from '../api-client.ts';
 import type { MCPConfig } from '../config.ts';
 import { requireApi } from '../config.ts';
 import { confirmSchema, requireConfirm, requireWrite } from '../tool-guards.ts';
+import { withUnknownOutcome } from './unknown-outcome.ts';
 
 /**
  * Mirrors POST /v1/workflows/:workflowId/trigger/batch in apps/api/src/(ee)/routes/workflows.ts.
@@ -15,6 +16,9 @@ import { confirmSchema, requireConfirm, requireWrite } from '../tool-guards.ts';
  */
 
 const MAX_CONTACTS = 100;
+
+const UNKNOWN_OUTCOME =
+  'If this was a timeout, a network failure or a server error (HTTP 5xx), the API may have queued runs for some of these contacts before it failed. Check list_workflow_executions before retrying, and never resend the whole list.';
 
 interface TriggerBatchResponse {
   success: boolean;
@@ -77,12 +81,12 @@ const TriggerWorkflowForContactsOutputSchema = {
     .number()
     .int()
     .describe(
-      'Runs queued, one per distinct contact. Their steps run after this call. The API returns no execution ids here.'
+      "Runs queued, one per distinct contact. Their steps run after this call, and the workflow's re-entry, cooldown or concurrency settings can still drop a queued run. The API returns no execution ids here."
     ),
   errors: z
     .array(z.string())
     .describe(
-      'One message per contact that was not found, so no run started for it. Empty when every contact got a run.'
+      'One message per contact that was not found, so no run was queued for it. Empty when every contact was queued.'
     ),
 };
 
@@ -91,7 +95,7 @@ export function registerTriggerWorkflowForContacts(server: McpServer, config: MC
     'trigger_workflow_for_contacts',
     {
       description:
-        "Start one run of an API-triggered workflow for each of up to 100 contacts in one call, so the workflow steps begin for each of them now. Use this only when the user wants these specific contacts to enter the workflow: the steps can send real email or SMS to every contact listed. Identify each contact with exactly one of contactId or contactEmail. A contact's own data is merged over the shared data. A contact listed twice, or by both its id and its email, gets one run. Requires confirm: true. Irreversible: the runs start and their sends cannot be recalled; you can stop a run afterwards with cancel_workflow_execution only while it is still running. The workflow must be enabled with trigger type api, or the call fails with no run started. A contact that is not found gets no run and is listed in errors, while the others still start: that partial failure is not an error result, so check triggered and errors, and retry with only the failed contacts, never the whole list, or the others get a second run. The call is an error only when no run started. Pagination: none; one call handles up to 100 contacts and sends one request. Truncation: nothing is cut; a list longer than 100 is refused, so split it into batches. Requires WRAPS_WRITE_ENABLED=true.",
+        "Queue one run of an API-triggered workflow for each of up to 100 contacts in one call, so the workflow steps begin for each of them. Use this only when the user wants these specific contacts to enter the workflow: the steps can send real email or SMS to every contact listed. Identify each contact with exactly one of contactId or contactEmail. A contact's own data is merged over the shared data. A contact listed twice, or by both its id and its email, is queued once. triggered counts runs queued: the workflow's re-entry, cooldown and concurrency settings can still drop a queued run, so check list_workflow_executions for the runs that started. Requires confirm: true. Irreversible: the runs start and their sends cannot be recalled; you can stop a run afterwards with cancel_workflow_execution only while it is still running. The workflow must be enabled with trigger type api, or the call fails with no run queued. A contact that is not found gets no run and is listed in errors, while the others are still queued: that partial failure is not an error result, so check triggered and errors, and retry with only the failed contacts, never the whole list, or the others can get a second run. When the API answers (HTTP 200), the call is an error only when no run was queued. On a timeout, a network failure or a server error (HTTP 5xx), runs may already be queued: check list_workflow_executions before retrying, and never resend the whole list. Pagination: none; one call handles up to 100 contacts and sends one request. Truncation: nothing is cut; a list longer than 100 is refused, so split it into batches. Requires WRAPS_WRITE_ENABLED=true.",
       inputSchema: TriggerWorkflowForContactsInputSchema,
       outputSchema: TriggerWorkflowForContactsOutputSchema,
       annotations: { readOnlyHint: false, destructiveHint: true },
@@ -115,7 +119,7 @@ export function registerTriggerWorkflowForContacts(server: McpServer, config: MC
         body: { contacts: input.contacts, data: input.data },
       });
       if (!result.ok) {
-        return result.error;
+        return withUnknownOutcome(result.error, UNKNOWN_OUTCOME);
       }
       const r = result.data;
       const workflowName = r.workflowName ?? '';
@@ -132,10 +136,10 @@ export function registerTriggerWorkflowForContacts(server: McpServer, config: MC
       }
       const failed =
         errors.length > 0
-          ? ` No run started for ${errors.length} contact(s): ${errors.join('; ')}. Retry with only those contacts, never the whole list, or the others get a second run.`
+          ? ` No run was queued for ${errors.length} contact(s): ${errors.join('; ')}. Retry with only those contacts, never the whole list, or the others can get a second run.`
           : '';
       return textResult(
-        `Triggered workflow ${workflowName} (${input.workflowId}) for ${triggered} contact(s). The runs are queued and cannot be recalled; check them with list_workflow_executions.${failed}`,
+        `Triggered workflow ${workflowName} (${input.workflowId}) for ${triggered} contact(s). The runs are queued and cannot be recalled, and the workflow's re-entry, cooldown or concurrency settings can still drop one; check them with list_workflow_executions.${failed}`,
         { id: input.workflowId, workflowName, triggered, errors }
       );
     }

@@ -252,6 +252,26 @@ describe('trigger_workflow_for_contacts', () => {
     await client.close();
   });
 
+  it('on a server error says runs may be queued and to check list_workflow_executions first', async () => {
+    mockApi([
+      { method: 'POST', path: PATH, status: 500, body: { error: 'Internal server error' } },
+    ]);
+    const client = await open();
+
+    const result = await client.callTool({
+      name: NAME,
+      arguments: { workflowId: 'wf_1', contacts: CONTACTS, confirm: true },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('HTTP 500');
+    expect(text(result)).toContain('may have queued runs for some of these contacts');
+    expect(text(result)).toContain(
+      'Check list_workflow_executions before retrying, and never resend the whole list'
+    );
+    await client.close();
+  });
+
   it('is destructive and states its gates and that it sends real messages', async () => {
     mockApi([]);
     const client = await open();
@@ -263,6 +283,9 @@ describe('trigger_workflow_for_contacts', () => {
     expect(tool?.description).toMatch(/Requires WRAPS_WRITE_ENABLED=true/);
     expect(tool?.description).toMatch(/send real email or SMS/);
     expect(tool?.description).toMatch(/never the whole list/);
+    expect(tool?.description).toMatch(
+      /When the API answers \(HTTP 200\), the call is an error only/
+    );
     await client.close();
   });
 });

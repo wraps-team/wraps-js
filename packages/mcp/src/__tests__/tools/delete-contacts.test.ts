@@ -145,7 +145,7 @@ describe('delete_contacts', () => {
         method: 'DELETE',
         path: '/v1/contacts',
         status: 403,
-        body: { error: 'Forbidden: missing contacts:delete' },
+        body: { error: 'Forbidden: missing contacts:write' },
       },
     ]);
     const client = await connectTool(registerDeleteContacts, makeApiConfig({ writeEnabled: true }));

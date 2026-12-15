@@ -212,6 +212,93 @@ describe('track_events', () => {
     await client.close();
   });
 
+  it('does not tell the agent to resend when skipped events share a name with recorded ones', async () => {
+    mockApi([
+      {
+        method: 'POST',
+        path: '/v1/events/batch',
+        body: {
+          success: false,
+          processed: 1,
+          workflowsTriggered: 1,
+          executionsResumed: 0,
+          errors: ['Contact not found for event purchase.completed'],
+        },
+      },
+    ]);
+    const client = await connectTool(registerTrackEvents, makeApiConfig({ writeEnabled: true }));
+
+    const result = await client.callTool({
+      name: 'track_events',
+      arguments: {
+        events: [
+          { name: 'purchase.completed', contactId: 'c_1' },
+          { name: 'purchase.completed', contactEmail: 'nobody@example.com' },
+        ],
+        confirm: true,
+      },
+    });
+
+    expect(result.isError).toBeFalsy();
+    const out = text(result);
+    expect(out).toContain('cannot be told apart');
+    expect(out).toContain('Do not resend any of them until you have checked');
+    expect(out).not.toMatch(/resend only/i);
+    await client.close();
+  });
+
+  it('returns a call where no event was recorded as a normal result', async () => {
+    mockApi([
+      {
+        method: 'POST',
+        path: '/v1/events/batch',
+        body: {
+          success: false,
+          processed: 0,
+          workflowsTriggered: 0,
+          executionsResumed: 0,
+          errors: ['Contact not found for event purchase.completed'],
+        },
+      },
+    ]);
+    const client = await connectTool(registerTrackEvents, makeApiConfig({ writeEnabled: true }));
+
+    const result = await client.callTool({
+      name: 'track_events',
+      arguments: { events: [EVENT], confirm: true },
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ success: false, processed: 0 });
+    expect(text(result)).toContain('Recorded 0 of 1 event(s)');
+    await client.close();
+  });
+
+  it('on a server error says events may be recorded and to check list_events before retrying', async () => {
+    mockApi([
+      {
+        method: 'POST',
+        path: '/v1/events/batch',
+        status: 500,
+        body: { error: 'Internal server error' },
+      },
+    ]);
+    const client = await connectTool(registerTrackEvents, makeApiConfig({ writeEnabled: true }));
+
+    const result = await client.callTool({
+      name: 'track_events',
+      arguments: { events: [EVENT], confirm: true },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('HTTP 500');
+    expect(text(result)).toContain('may have recorded some of these events');
+    expect(text(result)).toContain(
+      'Check list_events before retrying, and never resend the whole list'
+    );
+    await client.close();
+  });
+
   it('is destructive and states its gates and effects in the description', async () => {
     mockApi([]);
     const client = await connectTool(registerTrackEvents, makeApiConfig({ writeEnabled: true }));
@@ -224,6 +311,8 @@ describe('track_events', () => {
     expect(tool?.description).toMatch(/counts toward the plan event allowance/);
     expect(tool?.description).toMatch(/START workflows that send/);
     expect(tool?.description).toMatch(/RESUME workflow steps/);
+    expect(tool?.description).toMatch(/a smaller batch may still fit/);
+    expect(tool?.description).toMatch(/cannot be told apart/);
     await client.close();
   });
 });
