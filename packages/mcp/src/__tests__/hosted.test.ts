@@ -253,7 +253,7 @@ describe('toHostedText()', () => {
         "Metrics. For one message's own events use get_email_event_log, and for individual sends use list_recent_sends. Next."
       )
     ).toBe(
-      'Metrics. For the individual sends Wraps made use list_email_logs, and for one send use get_email_log. Next.'
+      'Metrics. For the individual sends in the Wraps send log use list_email_logs, and for one send use get_email_log. Next.'
     );
     expect(
       toHostedText(

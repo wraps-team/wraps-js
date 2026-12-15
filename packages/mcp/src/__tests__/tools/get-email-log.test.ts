@@ -4,12 +4,13 @@ import { connectTool, makeApiConfig, mockApi } from '../helpers/mock-api.ts';
 
 const MESSAGE_ID = '0100018f-aaaa';
 
-function row(body: string | null) {
+/** Every column of the `message_send` table, as the API returns it, with non-null values where it matters. */
+function row(body: string | null, overrides: Record<string, unknown> = {}) {
   return {
     id: 'ms_1',
-    organizationId: 'org_1',
+    organizationId: 'org_secret_1',
     contactId: 'c_1',
-    awsAccountId: null,
+    awsAccountId: 'aws_1',
     channel: 'email',
     sourceType: 'workflow',
     batchSendId: null,
@@ -21,25 +22,60 @@ function row(body: string | null) {
     fromName: 'Hello',
     emailTemplateId: 't_1',
     body,
+    senderId: 'sender_1',
+    smsSegmentCount: 2,
     variables: { firstName: 'Ada', secretCode: 'hunter2' },
     messageId: MESSAGE_ID,
     status: 'delivered',
     sentAt: '2026-12-01T10:00:00.000Z',
     deliveredAt: '2026-12-01T10:00:02.000Z',
-    openedAt: null,
-    clickedAt: null,
+    openedAt: '2026-12-01T10:05:00.000Z',
+    clickedAt: '2026-12-01T10:06:00.000Z',
     bouncedAt: null,
     complainedAt: null,
     suppressedAt: null,
-    openUserAgent: null,
-    clickUserAgent: null,
+    optedOutAt: '2026-12-02T10:00:00.000Z',
+    openUserAgent: 'UA-OPEN-secret',
+    clickUserAgent: 'UA-CLICK-secret',
+    claimedAt: '2026-12-01T09:59:30.000Z',
     error: null,
     bounceType: null,
     bounceSubType: null,
-    clickedUrl: null,
+    clickedUrl: 'https://example.com/docs',
     createdAt: '2026-12-01T09:59:00.000Z',
+    ...overrides,
   };
 }
+
+const EXPECTED_KEYS = [
+  'id',
+  'messageId',
+  'status',
+  'channel',
+  'sourceType',
+  'recipient',
+  'subject',
+  'from',
+  'fromName',
+  'contactId',
+  'batchSendId',
+  'workflowExecutionId',
+  'stepId',
+  'emailTemplateId',
+  'awsAccountId',
+  'sentAt',
+  'deliveredAt',
+  'openedAt',
+  'clickedAt',
+  'bouncedAt',
+  'complainedAt',
+  'suppressedAt',
+  'error',
+  'bounceType',
+  'bounceSubType',
+  'clickedUrl',
+  'createdAt',
+].sort();
 
 describe('get_email_log', () => {
   it('returns the entry without body and variables by default', async () => {
@@ -137,6 +173,105 @@ describe('get_email_log', () => {
 
     expect(result.isError).toBeFalsy();
     expect(api.calls[0].path).toBe('/v1/email/logs/a%2Fb%3Fc');
+  });
+
+  it('returns exactly the documented keys for a full row, through a client that validates the output schema', async () => {
+    mockApi([{ method: 'GET', path: `/v1/email/logs/${MESSAGE_ID}`, body: row('<p>Hi Ada</p>') }]);
+    const client = await connectTool(registerGetEmailLog, makeApiConfig());
+    // listTools caches the advertised outputSchema; callTool then rejects a result that breaks it.
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name)).toEqual(['get_email_log']);
+
+    const result = await client.callTool({
+      name: 'get_email_log',
+      arguments: { messageId: MESSAGE_ID },
+    });
+
+    expect(result.isError).toBeFalsy();
+    const out = result.structuredContent as Record<string, unknown>;
+    expect(Object.keys(out).sort()).toEqual(EXPECTED_KEYS);
+    for (const hidden of [
+      'organizationId',
+      'openUserAgent',
+      'clickUserAgent',
+      'variables',
+      'body',
+      'senderId',
+      'smsSegmentCount',
+      'optedOutAt',
+      'claimedAt',
+    ]) {
+      expect(out).not.toHaveProperty(hidden);
+    }
+    const text = JSON.stringify(result);
+    expect(text).not.toContain('org_secret_1');
+    expect(text).not.toContain('UA-OPEN-secret');
+    expect(text).not.toContain('UA-CLICK-secret');
+  });
+
+  it('also validates with includeBody on a cut body', async () => {
+    mockApi([
+      {
+        method: 'GET',
+        path: `/v1/email/logs/${MESSAGE_ID}`,
+        body: row('y'.repeat(EMAIL_LOG_BODY_CAP + 1)),
+      },
+    ]);
+    const client = await connectTool(registerGetEmailLog, makeApiConfig());
+    await client.listTools();
+
+    const result = await client.callTool({
+      name: 'get_email_log',
+      arguments: { messageId: MESSAGE_ID, includeBody: true },
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ bodyTruncated: true });
+  });
+
+  it('removes the query string and fragment from clickedUrl', async () => {
+    mockApi([
+      {
+        method: 'GET',
+        path: `/v1/email/logs/${MESSAGE_ID}`,
+        body: row(null, {
+          clickedUrl: 'https://app.example.com/reset/start?token=SECRET123&u=ada#frag-SECRET',
+        }),
+      },
+    ]);
+    const client = await connectTool(registerGetEmailLog, makeApiConfig());
+
+    const result = await client.callTool({
+      name: 'get_email_log',
+      arguments: { messageId: MESSAGE_ID },
+    });
+
+    expect(result.structuredContent).toMatchObject({
+      clickedUrl: 'https://app.example.com/reset/start',
+    });
+    expect(JSON.stringify(result)).not.toContain('SECRET');
+  });
+
+  it('keeps a null clickedUrl null and returns an SMS send with its phone recipient', async () => {
+    mockApi([
+      {
+        method: 'GET',
+        path: `/v1/email/logs/${MESSAGE_ID}`,
+        body: row(null, { channel: 'sms', recipient: '+15555550100', clickedUrl: null }),
+      },
+    ]);
+    const client = await connectTool(registerGetEmailLog, makeApiConfig());
+
+    const result = await client.callTool({
+      name: 'get_email_log',
+      arguments: { messageId: MESSAGE_ID },
+    });
+
+    expect(result.structuredContent).toMatchObject({
+      channel: 'sms',
+      recipient: '+15555550100',
+      clickedUrl: null,
+    });
   });
 
   it('maps a 404 to a not-found tool error', async () => {

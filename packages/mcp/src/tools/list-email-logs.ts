@@ -59,7 +59,7 @@ const emailLogRowSchema = z.object({
     .string()
     .nullable()
     .describe(
-      'The provider message id. Pass it to get_email_log. Null before the send is accepted.'
+      'The provider message id. Pass it to get_email_log. Null until the send is accepted, and always null for skipped sends; a row with no messageId cannot be opened with get_email_log.'
     ),
   status: z.string().describe('One of the status filter values.'),
   recipient: z.string(),
@@ -67,7 +67,9 @@ const emailLogRowSchema = z.object({
   from: z.string().nullable(),
   sourceType: z
     .string()
-    .describe('What made the send: transactional, batch, campaign or workflow.'),
+    .describe(
+      'What made the send: transactional (a one-off send, including SDK sends from your AWS account that Wraps saw through delivery events), batch (a broadcast), campaign or workflow.'
+    ),
   sentAt: z.string().nullable().describe('ISO 8601.'),
   deliveredAt: z.string().nullable().describe('ISO 8601.'),
   bouncedAt: z.string().nullable().describe('ISO 8601.'),
@@ -97,7 +99,7 @@ export function registerListEmailLogs(server: McpServer, config: MCPConfig): voi
     'list_email_logs',
     {
       description:
-        'List the emails Wraps sent for your organization (broadcasts, workflow sends and transactional sends made through Wraps), newest first, with status, recipient, subject and delivery times. This is the Wraps send log, not the full history of your own AWS account. Use it to answer "did this recipient get the email" or "which sends bounced", then get_email_log for one send. Paginated: each call returns one page. When hasMore is true, call again with cursor set to nextCursor, and stop when nextCursor is null. `limit` defaults to 20 and is capped at 100. Filter with status. Truncation: a page is cut at `limit`, and hasMore tells you whether more exist. A page with hasMore true is not proof that a send is absent, so keep paginating or filter by status before you conclude it does not exist. total is only returned on the first page.',
+        'List the sends in the Wraps send log for your organization, newest first, with status, recipient, subject and delivery times. It holds the broadcasts and workflow sends Wraps made, plus sends from your connected AWS accounts (for example SDK sends) whose delivery events reached Wraps. Workflow SMS sends appear too, with a phone number as recipient; get_email_log shows the channel. It is not a complete history of your AWS account. Use it to find sends by status, for example which ones bounced, then get_email_log for one send. There is no recipient filter. Paginated: each call returns one page. When hasMore is true, call again with cursor set to nextCursor, and stop when nextCursor is null. `limit` defaults to 20 and is capped at 100. Truncation: a page is cut at `limit`, and hasMore tells you whether more exist. A page with hasMore true is not proof that a send is absent, so keep paginating or filter by status before you conclude it does not exist. total is only returned on the first page.',
       inputSchema: ListEmailLogsInputSchema,
       outputSchema: ListEmailLogsOutputSchema,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },

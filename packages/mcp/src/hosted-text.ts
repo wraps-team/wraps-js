@@ -21,7 +21,7 @@ const DROPPED_SENTENCES: RegExp[] = [
   new RegExp(`\\s*Set ${WRITE_FLAG}(?: to enable sending)?\\.`, 'g'),
   // "Not registered ... (WRAPS_AGENT_ID set) ..." : enforced mode does not exist when hosted.
   /\s*Not registered [^.]*\(WRAPS_AGENT_ID set\)[^.]*\./g,
-  // Pointers to tools the hosted server does not register (design Decision 2a, AWS-direct tools).
+  // Pointer to tools the hosted server does not register (design Decision 2a, agent tools).
   /\s*Use the id from here with kill_agent and set_agent_policy\./g,
 ];
 
@@ -29,7 +29,7 @@ const DROPPED_SENTENCES: RegExp[] = [
 const REWRITTEN_SENTENCES: [RegExp, string][] = [
   [
     /For one message's own events use get_email_event_log, and for individual sends use list_recent_sends\./g,
-    'For the individual sends Wraps made use list_email_logs, and for one send use get_email_log.',
+    'For the individual sends in the Wraps send log use list_email_logs, and for one send use get_email_log.',
   ],
   [
     /Use status=PENDING to see sends waiting for approve_agent_approval or reject_agent_approval\./g,
