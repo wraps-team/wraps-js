@@ -237,7 +237,7 @@ export interface paths {
         };
         /**
          * List inbound emails
-         * @description Lists parsed inbound emails from the S3 inbound bucket in each connected AWS account. Emails are read live from the customer's account; nothing is stored in Wraps. Results come in S3 key order (by the email's storage key), not received time, so the newest email is not necessarily first. A page can span several accounts, and each entry carries its awsAccountId. limit defaults to 20 and is capped at 100. A page can hold fewer entries than limit, including none while nextCursor is set, because non-email objects are skipped. To get the next page, pass nextCursor back unchanged as cursor; it is null on the last page. Without awsAccountId every account with an inbound bucket is read; with it, only that account (404 if it is not in this org). Accounts that deny access are listed in deniedAccountIds and skipped; accounts that cannot be read are listed in unreachableAccountIds. Attachments are not downloadable through the API: the list carries only hasAttachments and attachmentCount. envelopeRecipients, when present, lists the lowercased SMTP envelope recipients SES delivered to (Bcc included); it is absent for mail received before the inbound trigger upgrade, which means unknown. Requires authentication only.
+         * @description Lists parsed inbound emails from the S3 inbound bucket in each connected AWS account. Emails are read live from the customer's account; nothing is stored in Wraps. Results come in S3 key order (by the email's storage key), not received time, so the newest email is not necessarily first. A page can span several accounts, and each entry carries its awsAccountId. limit defaults to 20 and is capped at 100. A page can hold fewer entries than limit, including none while nextCursor is set, because non-email objects are skipped. To get the next page, pass nextCursor back unchanged as cursor; it is null on the last page. Without awsAccountId every account with an inbound bucket is read; with it, only that account (404 if it is not in this org). Accounts that deny access are listed in deniedAccountIds and skipped; accounts that cannot be read are listed in unreachableAccountIds. Attachments are not downloadable through the API: the list carries only hasAttachments and attachmentCount. envelopeRecipients, when present, lists the lowercased SMTP envelope recipients SES delivered to (Bcc included); it is absent for mail received before the inbound trigger upgrade, which means unknown. An API key needs the inbound:read scope.
          */
         get: operations["getV1EmailInbound"];
         put?: never;
@@ -257,7 +257,7 @@ export interface paths {
         };
         /**
          * Get an inbound email
-         * @description Returns one parsed inbound email by emailId, as listed by GET /v1/email/inbound. Without awsAccountId every account with an inbound bucket is tried in account id order and the first match is returned; with it, only that account. Returns 404 when the email is not in any account read, or when awsAccountId is not in this org. Accounts that deny access or cannot be read are skipped, so a 404 can also mean the email sits in an account this key could not read. htmlTruncated: true means the HTML body was longer than the 200 KB cap (204,800 characters, counted as JavaScript string length) when the email was received and was cut to that prefix, so html may be incomplete markup. html is null when the email had no HTML part. The response carries the message headers, text body and attachment metadata. Attachments are metadata only: each has an s3Key, but there is no endpoint that downloads attachment contents. envelopeRecipients, when present, lists the lowercased SMTP envelope recipients SES delivered to (Bcc included); it is absent for mail received before the inbound trigger upgrade, which means unknown. Requires authentication only.
+         * @description Returns one parsed inbound email by emailId, as listed by GET /v1/email/inbound. Without awsAccountId every account with an inbound bucket is tried in account id order and the first match is returned; with it, only that account. Returns 404 when the email is not in any account read, or when awsAccountId is not in this org. Accounts that deny access or cannot be read are skipped, so a 404 can also mean the email sits in an account this key could not read. htmlTruncated: true means the HTML body was longer than the 200 KB cap (204,800 characters, counted as JavaScript string length) when the email was received and was cut to that prefix, so html may be incomplete markup. html is null when the email had no HTML part. The response carries the message headers, text body and attachment metadata. Attachments are metadata only: each has an s3Key, but there is no endpoint that downloads attachment contents. envelopeRecipients, when present, lists the lowercased SMTP envelope recipients SES delivered to (Bcc included); it is absent for mail received before the inbound trigger upgrade, which means unknown. An API key needs the inbound:read scope.
          */
         get: operations["getV1EmailInboundByEmailId"];
         put?: never;
@@ -1154,26 +1154,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/preference-events/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Emit workflow events for preference center changes
-         * @description Called by the preference center after DB writes to emit topic_subscribed/topic_unsubscribed workflow events. Authenticated via unsubscribe JWT token.
-         */
-        post: operations["postV1Preference-events"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/templates/push": {
         parameters: {
             query?: never;
@@ -1278,7 +1258,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a template
-         * @description Deletes one template, org-scoped, along with its versions. Destructive: pass confirm=true, or the request is refused with 400 before anything changes. Refused with 409 (and nothing deleted) while a draft, scheduled, queued or processing broadcast (a paused broadcast counts as processing), or an enabled workflow (a send_email or send_sms step, or a cascade channel), still uses the template; blockingIds lists the template ids that are blocked. Completed, failed and cancelled broadcasts, and draft, paused and archived workflows, do not block. A published SES copy is removed best-effort from the org's AWS accounts. Requires templates delete permission (campaigns:write for API keys).
+         * @description Deletes one template, org-scoped, along with its versions. Destructive: pass confirm=true, or the request is refused with 400 before anything changes. Refused with 409 (and nothing deleted) while a draft, scheduled, queued or processing broadcast (a paused broadcast counts as processing), or an enabled workflow (a send_email or send_sms step, or a cascade channel), still uses the template; blockingIds lists the template ids that are blocked. Completed, failed and cancelled broadcasts, and draft, paused and archived workflows, do not block. A published SES copy is removed best-effort, only from the AWS accounts where Wraps has a record of creating it; any other SES template of that name is left in place. Requires templates delete permission (campaigns:write for API keys).
          */
         delete: operations["deleteV1TemplatesById"];
         options?: never;
@@ -1301,7 +1281,7 @@ export interface paths {
         put?: never;
         /**
          * Publish a template to SES
-         * @description Creates or updates the SES email template for this template's compiledHtml/compiledText, then marks it PUBLISHED. Requires compiledHtml. The API compiles the source with the template engine when it can; pass compiledHtml/compiledText for templates that import files the server doesn't have.
+         * @description Creates the SES email template for this template's compiledHtml/compiledText, then marks it PUBLISHED. Requires compiledHtml. Wraps updates an existing SES template of that name only if Wraps created it in that AWS account and region; otherwise the request is refused with 409 and SES is left unchanged (rename the template, or push it again with the CLI if it was pushed from there). After a rename, the SES template under the old name is left in place. The API compiles the source with the template engine when it can; pass compiledHtml/compiledText for templates that import files the server doesn't have.
          */
         post: operations["postV1TemplatesByIdPublish"];
         delete?: never;
@@ -2160,7 +2140,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -2274,7 +2269,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -2481,7 +2491,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -2570,7 +2595,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -3190,7 +3230,25 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                    "text/plain": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -5241,7 +5299,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -5606,7 +5679,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -5992,7 +6080,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -6047,7 +6150,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -6429,7 +6547,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -7031,19 +7164,19 @@ export interface operations {
                 "application/json": {
                     name: string;
                     type?: "live" | "test" | "restricted";
-                    permissions?: ("contacts:read" | "contacts:write" | "topics:read" | "topics:write" | "segments:read" | "segments:write" | "campaigns:read" | "campaigns:write" | "workflows:read" | "workflows:write" | "analytics:read" | "send:email")[] | "full" | "readonly";
+                    permissions?: ("contacts:read" | "contacts:write" | "topics:read" | "topics:write" | "segments:read" | "segments:write" | "campaigns:read" | "campaigns:write" | "workflows:read" | "workflows:write" | "analytics:read" | "send:email" | "connections:read" | "connections:write" | "agents:read" | "agents:write" | "inbound:read" | "events:write")[] | "full" | "readonly";
                     expiresInDays?: string | number;
                 };
                 "multipart/form-data": {
                     name: string;
                     type?: "live" | "test" | "restricted";
-                    permissions?: ("contacts:read" | "contacts:write" | "topics:read" | "topics:write" | "segments:read" | "segments:write" | "campaigns:read" | "campaigns:write" | "workflows:read" | "workflows:write" | "analytics:read" | "send:email")[] | "full" | "readonly";
+                    permissions?: ("contacts:read" | "contacts:write" | "topics:read" | "topics:write" | "segments:read" | "segments:write" | "campaigns:read" | "campaigns:write" | "workflows:read" | "workflows:write" | "analytics:read" | "send:email" | "connections:read" | "connections:write" | "agents:read" | "agents:write" | "inbound:read" | "events:write")[] | "full" | "readonly";
                     expiresInDays?: string | number;
                 };
                 "text/plain": {
                     name: string;
                     type?: "live" | "test" | "restricted";
-                    permissions?: ("contacts:read" | "contacts:write" | "topics:read" | "topics:write" | "segments:read" | "segments:write" | "campaigns:read" | "campaigns:write" | "workflows:read" | "workflows:write" | "analytics:read" | "send:email")[] | "full" | "readonly";
+                    permissions?: ("contacts:read" | "contacts:write" | "topics:read" | "topics:write" | "segments:read" | "segments:write" | "campaigns:read" | "campaigns:write" | "workflows:read" | "workflows:write" | "analytics:read" | "send:email" | "connections:read" | "connections:write" | "agents:read" | "agents:write" | "inbound:read" | "events:write")[] | "full" | "readonly";
                     expiresInDays?: string | number;
                 };
             };
@@ -8637,7 +8770,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -9672,7 +9820,25 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                    "text/plain": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -9769,7 +9935,25 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                    "text/plain": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -10564,94 +10748,6 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
-    "postV1Preference-events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    token: string;
-                    contactId: string;
-                    organizationId: string;
-                    changes: {
-                        topicId: string;
-                        topicName?: string;
-                        action: "subscribed" | "unsubscribed";
-                    }[];
-                };
-                "multipart/form-data": {
-                    token: string;
-                    contactId: string;
-                    organizationId: string;
-                    changes: {
-                        topicId: string;
-                        topicName?: string;
-                        action: "subscribed" | "unsubscribed";
-                    }[];
-                };
-                "text/plain": {
-                    token: string;
-                    contactId: string;
-                    organizationId: string;
-                    changes: {
-                        topicId: string;
-                        topicName?: string;
-                        action: "subscribed" | "unsubscribed";
-                    }[];
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        success: boolean;
-                        subscribed: number;
-                        unsubscribed: number;
-                    };
-                    "multipart/form-data": {
-                        success: boolean;
-                        subscribed: number;
-                        unsubscribed: number;
-                    };
-                    "text/plain": {
-                        success: boolean;
-                        subscribed: number;
-                        unsubscribed: number;
-                    };
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: string;
-                    };
-                    "multipart/form-data": {
-                        error: string;
-                    };
-                    "text/plain": {
-                        error: string;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["ValidationFailed"];
-            429: components["responses"]["RateLimited"];
-            500: components["responses"]["InternalError"];
-        };
-    };
     postV1TemplatesPush: {
         parameters: {
             query?: never;
@@ -11146,7 +11242,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -11228,7 +11339,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -11705,7 +11831,22 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -11855,7 +11996,7 @@ export interface operations {
                      * @description Optimistic-concurrency guard. When present and the stored updatedAt is later, the update is rejected with 409 instead of overwriting.
                      */
                     ifUnmodifiedSince?: string;
-                    /** @description The sourceHash you last read. When present and the stored source's hash differs, the update is rejected with 409 (message "Template source changed since ifMatch") instead of overwriting. Null or absent: last write wins. */
+                    /** @description The sourceHash you last read. When present and the stored source's hash differs, the update is rejected with 409 (message "Template source changed since ifMatch") instead of overwriting. "empty" succeeds only while the template has no source (use it for the first write to a template created without one). Null or absent: last write wins. */
                     ifMatch?: string | null;
                 };
                 "multipart/form-data": {
@@ -11878,7 +12019,7 @@ export interface operations {
                      * @description Optimistic-concurrency guard. When present and the stored updatedAt is later, the update is rejected with 409 instead of overwriting.
                      */
                     ifUnmodifiedSince?: string;
-                    /** @description The sourceHash you last read. When present and the stored source's hash differs, the update is rejected with 409 (message "Template source changed since ifMatch") instead of overwriting. Null or absent: last write wins. */
+                    /** @description The sourceHash you last read. When present and the stored source's hash differs, the update is rejected with 409 (message "Template source changed since ifMatch") instead of overwriting. "empty" succeeds only while the template has no source (use it for the first write to a template created without one). Null or absent: last write wins. */
                     ifMatch?: string | null;
                 };
                 "text/plain": {
@@ -11901,7 +12042,7 @@ export interface operations {
                      * @description Optimistic-concurrency guard. When present and the stored updatedAt is later, the update is rejected with 409 instead of overwriting.
                      */
                     ifUnmodifiedSince?: string;
-                    /** @description The sourceHash you last read. When present and the stored source's hash differs, the update is rejected with 409 (message "Template source changed since ifMatch") instead of overwriting. Null or absent: last write wins. */
+                    /** @description The sourceHash you last read. When present and the stored source's hash differs, the update is rejected with 409 (message "Template source changed since ifMatch") instead of overwriting. "empty" succeeds only while the template has no source (use it for the first write to a template created without one). Null or absent: last write wins. */
                     ifMatch?: string | null;
                 };
             };
@@ -12141,6 +12282,22 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        error: string;
+                    };
+                    "text/plain": {
+                        error: string;
+                    };
+                };
+            };
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
@@ -14699,7 +14856,25 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                    "text/plain": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
@@ -15683,7 +15858,25 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                    "multipart/form-data": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                    "text/plain": {
+                        /** @description Error message */
+                        error: string;
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
