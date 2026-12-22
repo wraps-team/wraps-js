@@ -173,7 +173,8 @@ function describeFailure(
 
 /**
  * Call the Wraps API. Resolves to `{ ok: true, status, data }` on 2xx, or `{ ok: false, error }`
- * with a tool error on anything else, including network failure and timeout. It never throws.
+ * with a tool error on anything else, including network failure and timeout. A failure carries
+ * `status` too when the API answered with a non-2xx. It never throws.
  */
 export async function apiRequest<T = unknown>(
   api: WrapsApiTarget,
