@@ -156,8 +156,24 @@ describe('put_library_file', () => {
         expect(text).toContain(part);
       }
       expect(text).not.toContain('get_library_file');
+      expect(text.includes('cannot delete')).toBe(body.error === 'library_full');
     }
   );
+
+  it.each([
+    ['files', 'the library is at its file limit', 'change an existing file'],
+    ['bytes', 'the library is at its size limit', 'shorten a file'],
+  ])('on a full library (%s) gives advice that can work', async (reason, message, advice) => {
+    mockApi([
+      { method: 'PUT', path: PATH, status: 422, body: { error: 'library_full', reason, message } },
+    ]);
+
+    const { text } = await call();
+
+    expect(text).toContain('This tool cannot delete files');
+    expect(text).toContain(advice);
+    expect(text).toContain('tell the user');
+  });
 
   it.each([
     ['no ifMatch', { path: ARGS.path, source: ARGS.source }],

@@ -27,7 +27,11 @@ const ListLibraryFilesOutputSchema = {
         .string()
         .nullable()
         .describe('cli (the Wraps CLI), api (an API key) or dashboard (a signed-in session).'),
-      usedBy: z.number().describe('Templates whose last compile imported this file.'),
+      usedBy: z
+        .number()
+        .describe(
+          'Templates whose last compile imported this file. Open drafts and templates whose imports are unknown are not counted, so 0 does not prove the file is unused.'
+        ),
     })
   ),
   count: z.number().describe('Number of files returned, which is every file in the library.'),
@@ -67,7 +71,16 @@ export function registerListLibraryFiles(server: McpServer, config: MCPConfig): 
       if (!res.ok) {
         return res.error;
       }
-      const { files } = res.data;
+      const files = res.data.files.map(
+        ({ path, sourceHash, version, updatedAt, lastEditedFrom, usedBy }) => ({
+          path,
+          sourceHash,
+          version,
+          updatedAt,
+          lastEditedFrom,
+          usedBy,
+        })
+      );
       return textResult(`Found ${files.length} library file${files.length === 1 ? '' : 's'}.`, {
         files,
         count: files.length,

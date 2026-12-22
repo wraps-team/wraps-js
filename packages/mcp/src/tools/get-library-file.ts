@@ -69,10 +69,10 @@ export function registerGetLibraryFile(server: McpServer, config: MCPConfig): vo
       if (!res.ok) {
         return res.error;
       }
-      const file = res.data;
+      const { path: name, source, sourceHash, version, updatedAt, lastEditedFrom } = res.data;
       return textResult(
-        `Library file ${file.path}, version ${file.version}, sourceHash ${file.sourceHash}. Send that sourceHash as ifMatch to put_library_file.`,
-        { ...file }
+        `Library file ${name}, version ${version}, sourceHash ${sourceHash}. Send that sourceHash as ifMatch to put_library_file.`,
+        { path: name, source, sourceHash, version, updatedAt, lastEditedFrom }
       );
     }
   );

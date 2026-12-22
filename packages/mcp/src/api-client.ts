@@ -32,10 +32,10 @@ export interface ApiRequest {
   auth?: false;
 }
 
-/** A failure carries `status` when the API answered, so a tool can add advice for one status. */
+/** A failure the API answered carries `status` and its parsed `body`, so a tool can add advice. */
 export type ApiResult<T> =
   | { ok: true; status: number; data: T }
-  | { ok: false; error: ToolError; status?: number };
+  | { ok: false; error: ToolError; status?: number; body?: unknown };
 
 /** Encode a record id for a URL path segment. Pass every id through this. */
 export function seg(id: string): string {
@@ -174,7 +174,7 @@ function describeFailure(
 /**
  * Call the Wraps API. Resolves to `{ ok: true, status, data }` on 2xx, or `{ ok: false, error }`
  * with a tool error on anything else, including network failure and timeout. A failure carries
- * `status` too when the API answered with a non-2xx. It never throws.
+ * `status` and `body` too when the API answered with a non-2xx. It never throws.
  */
 export async function apiRequest<T = unknown>(
   api: WrapsApiTarget,
@@ -259,16 +259,13 @@ export async function apiRequest<T = unknown>(
     return { ok: true, status: response.status, data: parsed as T };
   }
 
+  const failure = parsed === NOT_JSON ? undefined : parsed;
   return {
     ok: false,
     status: response.status,
+    body: failure,
     error: errorResult(
-      describeFailure(
-        api,
-        response.status,
-        parsed === NOT_JSON ? undefined : parsed,
-        response.headers.get('x-request-id')
-      )
+      describeFailure(api, response.status, failure, response.headers.get('x-request-id'))
     ),
   };
 }

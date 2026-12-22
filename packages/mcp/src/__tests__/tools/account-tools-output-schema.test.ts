@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { registerGetDomain } from '../../tools/get-domain.ts';
+import { registerGetLibraryFile } from '../../tools/get-library-file.ts';
 import { registerListAccountSuppressions } from '../../tools/list-account-suppressions.ts';
 import { registerListAwsAccounts } from '../../tools/list-aws-accounts.ts';
 import { registerListDomains } from '../../tools/list-domains.ts';
+import { registerListLibraryFiles } from '../../tools/list-library-files.ts';
+import { registerPutLibraryFile } from '../../tools/put-library-file.ts';
 import { connectTool, makeApiConfig, mockApi } from '../helpers/mock-api.ts';
 
 /**
@@ -155,6 +158,79 @@ describe('account tools against a client that validates outputSchema', () => {
 
     expect(result.isError, text(result)).toBeFalsy();
     expect(JSON.stringify(result.structuredContent)).not.toContain('futureField');
+    await client.close();
+  });
+});
+
+describe('library tools against a client that validates outputSchema', () => {
+  const FILE = {
+    path: 'components/footer.tsx',
+    sourceHash: 'a'.repeat(64),
+    version: 1,
+    updatedAt: '2026-11-01T10:00:00.000Z',
+    lastEditedFrom: null,
+  };
+
+  it('list_library_files ignores unknown fields on files and the list', async () => {
+    mockApi([
+      {
+        method: 'GET',
+        path: '/v1/templates/library',
+        body: { files: [{ ...FILE, usedBy: 0, ...EXTRA }], ...EXTRA },
+      },
+    ]);
+    const client = await connectTool(registerListLibraryFiles, makeApiConfig());
+    await client.listTools();
+
+    const result = await client.callTool({ name: 'list_library_files', arguments: {} });
+
+    expect(result.isError, text(result)).toBeFalsy();
+    expect(result.structuredContent).toEqual({ files: [{ ...FILE, usedBy: 0 }], count: 1 });
+    await client.close();
+  });
+
+  it('get_library_file ignores unknown fields on the file', async () => {
+    mockApi([
+      {
+        method: 'GET',
+        path: '/v1/templates/library/file',
+        body: { ...FILE, source: 'export {};', ...EXTRA },
+      },
+    ]);
+    const client = await connectTool(registerGetLibraryFile, makeApiConfig());
+    await client.listTools();
+
+    const result = await client.callTool({
+      name: 'get_library_file',
+      arguments: { path: FILE.path },
+    });
+
+    expect(result.isError, text(result)).toBeFalsy();
+    expect(result.structuredContent).toEqual({ ...FILE, source: 'export {};' });
+    await client.close();
+  });
+
+  it('put_library_file ignores unknown fields on the answer', async () => {
+    const written = {
+      path: FILE.path,
+      sourceHash: FILE.sourceHash,
+      version: 1,
+      created: true,
+      unchanged: false,
+    };
+    mockApi([
+      { method: 'PUT', path: '/v1/templates/library/file', body: { ...written, ...EXTRA } },
+    ]);
+    const client = await connectTool(registerPutLibraryFile, makeApiConfig({ writeEnabled: true }));
+    await client.listTools();
+
+    const result = await client.callTool({
+      name: 'put_library_file',
+      arguments: { path: FILE.path, source: 'export {};', ifMatch: 'empty' },
+    });
+
+    expect(result.isError, text(result)).toBeFalsy();
+    expect(result.structuredContent).toEqual(written);
     await client.close();
   });
 });
