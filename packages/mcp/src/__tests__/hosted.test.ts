@@ -636,11 +636,14 @@ describe('template editor tool visibility', () => {
     vi.unstubAllEnvs();
   });
 
-  it('exports the three editor tool names', () => {
+  it('exports the editor tool names', () => {
     expect([...TEMPLATE_EDITOR_TOOLS]).toEqual([
       'get_template_tree',
       'apply_template_ops',
       'render_template',
+      'list_library_files',
+      'get_library_file',
+      'put_library_file',
     ]);
   });
 

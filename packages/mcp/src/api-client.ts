@@ -32,7 +32,10 @@ export interface ApiRequest {
   auth?: false;
 }
 
-export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; error: ToolError };
+/** A failure carries `status` when the API answered, so a tool can add advice for one status. */
+export type ApiResult<T> =
+  | { ok: true; status: number; data: T }
+  | { ok: false; error: ToolError; status?: number };
 
 /** Encode a record id for a URL path segment. Pass every id through this. */
 export function seg(id: string): string {
@@ -257,6 +260,7 @@ export async function apiRequest<T = unknown>(
 
   return {
     ok: false,
+    status: response.status,
     error: errorResult(
       describeFailure(
         api,
