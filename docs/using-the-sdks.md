@@ -184,10 +184,14 @@ tools and no `estimate_cost`. Of the agent write tools it serves only `kill_agen
 call may change. Setup and limits:
 [hosted MCP docs](https://wraps.dev/docs/mcp-reference#hosted-mcp).
 
-Preview: the template editor tools `get_template_tree`, `apply_template_ops` and `render_template`
+Preview: the template editor tools `get_template_tree`, `apply_template_ops`, `render_template`,
+`list_library_files`, `get_library_file` and `put_library_file`
 register on the local server only with `WRAPS_MCP_EDITOR_TOOLS=1`, and the API serves them only to
 organizations in the rollout. `apply_template_ops` stages its edit as a pending draft unless called
-with `commit: true`. An embedder passes `excludeTools` to `createApiToolServer` or
+with `commit: true`. The library tools read and write the shared component and helper files that email
+templates import. `put_library_file` requires `ifMatch`: the `sourceHash` from `get_library_file`, or
+`"empty"` to create a file. It does not recompile or republish the templates that import the file. An
+embedder passes `excludeTools` to `createApiToolServer` or
 `handleHostedMcpRequest` to hide tools, for example `TEMPLATE_EDITOR_TOOLS` from
 `@wraps.dev/mcp/api-tools`.
 

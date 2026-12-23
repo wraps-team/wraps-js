@@ -9,6 +9,9 @@ export const TEMPLATE_EDITOR_TOOLS = [
   'get_template_tree',
   'apply_template_ops',
   'render_template',
+  'list_library_files',
+  'get_library_file',
+  'put_library_file',
 ] as const;
 
 export type TemplateEditorTool = (typeof TEMPLATE_EDITOR_TOOLS)[number];
