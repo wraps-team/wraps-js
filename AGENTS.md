@@ -40,7 +40,7 @@ behaviour, documented in `docs/using-the-sdks.md` ("AWS credentials") and `conte
 4. Nothing: the AWS credential chain
 
 Step 2 includes the `AWS_ROLE_ARN` environment variable, so that variable beats `credentials` passed
-in code (`packages/email/src/utils/credentials.ts:87` before `:124`,
+in code (`packages/email/src/utils/credentials.ts:88` before `:126`,
 `packages/sms/src/utils/credentials.ts:35` before `:72`). That is the intended order, not a bug to fix
 by swapping steps 2 and 3: it would change which identity every consumer's calls run as.
 

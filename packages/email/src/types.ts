@@ -27,7 +27,7 @@ export interface ReplyThreadingConfig {
 
   /**
    * Pre-configured SSM client. If omitted, one is built from the standard
-   * config (region / credentials / endpoint).
+   * config (region / roleArn / credentials / endpoint).
    */
   ssmClient?: SSMClient;
 
@@ -58,7 +58,7 @@ export interface WrapsEmailConfig {
 
   /**
    * Pre-configured S3 client for inbox operations
-   * When provided, takes precedence over region/credentials for inbox
+   * When provided, takes precedence over region/roleArn/credentials for inbox
    */
   s3Client?: S3Client;
 
@@ -70,14 +70,14 @@ export interface WrapsEmailConfig {
 
   /**
    * AWS region for SES (defaults to us-east-1)
-   * Ignored if `client` is provided
+   * Not used for `client` when that is provided; the other AWS clients still use it
    */
   region?: string;
 
   /**
    * AWS credentials (optional - falls back to AWS credential chain)
    * Can be static credentials or a credential provider (e.g., from Vercel OIDC)
-   * Ignored if `client` is provided
+   * Not used for `client` when that is provided; the other AWS clients still use it
    */
   credentials?:
     | {
@@ -96,14 +96,14 @@ export interface WrapsEmailConfig {
 
   /**
    * Optional role session name for AssumeRole (defaults to 'wraps-email-session')
-   * Only used when roleArn is provided
+   * Only used when a role is set (`roleArn` or `AWS_ROLE_ARN`)
    * Ignored if `client` is provided
    */
   roleSessionName?: string;
 
   /**
-   * Custom SES endpoint (for testing with LocalStack)
-   * Ignored if `client` is provided
+   * Custom endpoint for every AWS client the SDK builds (for testing with LocalStack)
+   * Not used for `client` when that is provided; the other AWS clients still use it
    */
   endpoint?: string;
 
@@ -115,13 +115,13 @@ export interface WrapsEmailConfig {
 
   /**
    * Pre-configured DynamoDB DocumentClient for events
-   * When provided, takes precedence over region/credentials for events
+   * When provided, takes precedence over region/roleArn/credentials for events
    */
   dynamodbClient?: DynamoDBDocumentClient;
 
   /**
    * Pre-configured SES v2 client for suppression list
-   * When provided, takes precedence over region/credentials for suppression
+   * When provided, takes precedence over region/roleArn/credentials for suppression
    */
   sesv2Client?: SESv2Client;
 

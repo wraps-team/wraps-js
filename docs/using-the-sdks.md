@@ -39,10 +39,13 @@ pnpm add @wraps.dev/client
 Resolution order, highest first:
 
 1. `client` — a pre-configured AWS SDK client you pass in
-2. `roleArn` — OIDC role assumption (Vercel, GitHub Actions, EKS)
+2. `roleArn`, or `AWS_ROLE_ARN` — OIDC role assumption (Vercel, GitHub Actions, EKS)
 3. `credentials` — a static `{ accessKeyId, secretAccessKey, sessionToken? }` or a provider function
 4. Nothing — the standard AWS credential chain (env vars, `~/.aws/credentials`, `AWS_PROFILE`,
    instance role)
+
+In `email`, an injected `client` is used for SES v1 calls only. The other AWS clients then use their own
+injected client, else `credentials`, else the AWS chain, and ignore the role.
 
 Never tell a user which of these to use. All four are valid; the right one depends on where the code
 runs.

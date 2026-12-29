@@ -42,6 +42,7 @@ import {
   baseClientConfig,
   createSESClient,
   type RegionProvider,
+  resolveCredentials,
   resolveRegion,
 } from './utils/credentials';
 import { validateCustomHeaders } from './utils/headers';
@@ -112,15 +113,26 @@ export class WrapsEmail {
     this.region = resolveRegion(config.region);
     this.sesClient = createSESClient(config, this.region);
 
+    // One value for the S3, DynamoDB, SES v2 and SSM clients, resolved only if
+    // at least one of them is built here.
+    let shared: { credentials?: ReturnType<typeof resolveCredentials> } | undefined;
+    const sharedCredentials = () => {
+      if (!shared) {
+        const credentials = resolveCredentials(config);
+        shared = credentials ? { credentials } : {};
+      }
+      return shared;
+    };
+
     // Initialize inbox if bucket name provided
     if (config.inboxBucketName) {
       if (config.s3Client) {
         this.inbox = new WrapsInbox(config.s3Client, config.inboxBucketName, this.sesClient);
       } else {
-        const s3Config: Record<string, unknown> = { ...baseClientConfig(this.region) };
-        if (config.credentials) {
-          s3Config.credentials = config.credentials;
-        }
+        const s3Config: Record<string, unknown> = {
+          ...baseClientConfig(this.region),
+          ...sharedCredentials(),
+        };
         if (config.endpoint) {
           s3Config.endpoint = config.endpoint;
         }
@@ -137,10 +149,10 @@ export class WrapsEmail {
       if (config.dynamodbClient) {
         this.events = new WrapsEmailEvents(config.dynamodbClient, config.historyTableName);
       } else {
-        const dynamoConfig: Record<string, unknown> = { ...baseClientConfig(this.region) };
-        if (config.credentials) {
-          dynamoConfig.credentials = config.credentials;
-        }
+        const dynamoConfig: Record<string, unknown> = {
+          ...baseClientConfig(this.region),
+          ...sharedCredentials(),
+        };
         if (config.endpoint) {
           dynamoConfig.endpoint = config.endpoint;
         }
@@ -159,10 +171,10 @@ export class WrapsEmail {
     if (config.sesv2Client) {
       this.sesv2Client = config.sesv2Client;
     } else {
-      const sesv2Config: Record<string, unknown> = { ...baseClientConfig(this.region) };
-      if (config.credentials) {
-        sesv2Config.credentials = config.credentials;
-      }
+      const sesv2Config: Record<string, unknown> = {
+        ...baseClientConfig(this.region),
+        ...sharedCredentials(),
+      };
       if (config.endpoint) {
         sesv2Config.endpoint = config.endpoint;
       }
@@ -175,10 +187,10 @@ export class WrapsEmail {
     if (config.replyThreading) {
       let ssmClient = config.replyThreading.ssmClient;
       if (!ssmClient) {
-        const ssmConfig: Record<string, unknown> = { ...baseClientConfig(this.region) };
-        if (config.credentials) {
-          ssmConfig.credentials = config.credentials;
-        }
+        const ssmConfig: Record<string, unknown> = {
+          ...baseClientConfig(this.region),
+          ...sharedCredentials(),
+        };
         if (config.endpoint) {
           ssmConfig.endpoint = config.endpoint;
         }
