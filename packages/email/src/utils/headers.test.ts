@@ -58,6 +58,12 @@ describe('validateCustomHeaders', () => {
     expect(() => validateCustomHeaders({ [name]: value })).toThrow(ValidationError);
   });
 
+  it('takes a lower maximum', () => {
+    const headers = { 'X-A': '1', 'X-B': '2', 'X-C': '3' };
+    expect(validateCustomHeaders(headers, 3)).toHaveLength(3);
+    expect(() => validateCustomHeaders(headers, 2)).toThrow('No more than 2 custom headers');
+  });
+
   it('rejects more than 50 headers', () => {
     const headers: Record<string, string> = {};
     for (let i = 0; i < 51; i++) {

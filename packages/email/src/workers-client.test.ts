@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SESError, ValidationError } from './errors';
+import { TenantNotFoundError, TenantNotReadyError, TenantPausedError } from './tenant-errors';
 import { htmlToPlainText } from './utils/html-to-text';
 import { WrapsEmail } from './workers-client';
 
@@ -281,5 +282,89 @@ describe('WrapsEmail (workers)', () => {
       .catch((e) => e);
     expect(err503).toBeInstanceOf(SESError);
     expect(err503.retryable).toBe(true);
+  });
+
+  describe('tenant', () => {
+    const message = {
+      from: 'orders@apps.example.com',
+      to: 'ada@example.com',
+      subject: 'Your order is ready',
+      html: '<p>See you at 4.</p>',
+    };
+    const headers = (count: number) =>
+      Object.fromEntries(Array.from({ length: count }, (_, i) => [`X-Proof-${i + 1}`, 'x']));
+
+    it('sends as the tenant, and has no TenantName key without one', async () => {
+      const email = new WrapsEmail(BASE);
+      await email.send({ ...message, tenant: 'crumb-and-clover' });
+      await email.send(message);
+
+      const [withTenant, without] = await Promise.all(
+        fetchMock.mock.calls.map(async ([request]) => JSON.parse(await request.text()))
+      );
+      expect(withTenant.TenantName).toBe('crumb-and-clover');
+      expect(without).not.toHaveProperty('TenantName');
+    });
+
+    it.each([undefined, null, '', 'crumb.clover'])('refuses tenant: %j', async (tenant) => {
+      const error = await new WrapsEmail(BASE)
+        .send({ ...message, tenant: tenant as string })
+        .catch((e) => e);
+
+      expect(error).toBeInstanceOf(ValidationError);
+      expect(error).toMatchObject({ field: 'tenant' });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('allows 15 headers with a tenant and 50 without', async () => {
+      const email = new WrapsEmail(BASE);
+      const error = await email
+        .send({ ...message, tenant: 'crumb-and-clover', headers: headers(16) })
+        .catch((e) => e);
+      expect(error).toMatchObject({ name: 'ValidationError', field: 'headers' });
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      await email.send({ ...message, tenant: 'crumb-and-clover', headers: headers(15) });
+      await email.send({ ...message, headers: headers(50) });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      [
+        TenantPausedError,
+        'MessageRejected',
+        'Sending disabled for <arn:aws:ses:us-east-1:123456789012:tenant/crumb-and-clover/tn-0example>.',
+      ],
+      [
+        TenantNotReadyError,
+        'AccessDeniedException',
+        'Tenant not associated with resources [arn:aws:ses:us-east-1:123456789012:identity/apps.example.com].',
+      ],
+      [
+        TenantNotFoundError,
+        'NotFoundException',
+        'Tenant crumb-and-clover for AwsAccountId 123456789012 not found.',
+      ],
+    ])('throws %o', async (ErrorClass, code, text) => {
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: text }), {
+          status: 400,
+          headers: { 'x-amzn-ErrorType': `${code}:`, 'x-amzn-RequestId': 'req-400' },
+        })
+      );
+      const error = await new WrapsEmail(BASE)
+        .send({ ...message, tenant: 'crumb-and-clover' })
+        .catch((e) => e);
+
+      expect(error).toBeInstanceOf(ErrorClass);
+      expect(error).toMatchObject({
+        code,
+        requestId: 'req-400',
+        retryable: false,
+        tenant: 'crumb-and-clover',
+        cause: { message: text },
+      });
+      expect(error.message).not.toMatch(/\d{12}|arn:/);
+    });
   });
 });

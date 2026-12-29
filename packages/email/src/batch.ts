@@ -7,9 +7,12 @@ import {
   ValidationError,
 } from './errors';
 import { renderReactEmail } from './react';
+import { classifyTenantFailure, toTenantError } from './tenant-errors';
 import type { BatchEmailEntry, BatchEntryResult, SendBatchParams, SendBatchResult } from './types';
 import { htmlToPlainText } from './utils/html-to-text';
+import { readTenant, refuseTenant } from './utils/tenant-name';
 import { normalizeEmailAddress, normalizeEmailAddresses } from './utils/validation';
+import { guardRequest, hasTenantName, NEEDS_NEWER } from './utils/wire-guard';
 
 const MAX_ENTRIES = 100;
 const CHUNK_SIZE = 50;
@@ -30,6 +33,12 @@ async function resolveEntries(entries: BatchEmailEntry[]): Promise<ResolvedEntry
 
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
+
+    refuseTenant(
+      entry,
+      `entries[${i}].tenant`,
+      'Set `tenant` on the batch: one tenant per `sendBatch` call.'
+    );
 
     if (!entry.subject) {
       throw new ValidationError(
@@ -89,9 +98,11 @@ async function sendChunk(
   sesv2Client: SESv2Client,
   params: SendBatchParams,
   resolvedEntries: ResolvedEntry[],
-  startIndex: number
+  startIndex: number,
+  tenant: string | undefined
 ): Promise<BatchEntryResult[]> {
   const command = new SendBulkEmailCommand({
+    ...(tenant ? { TenantName: tenant } : {}),
     FromEmailAddress: normalizeEmailAddress(params.from),
     ReplyToAddresses: params.replyTo ? normalizeEmailAddresses(params.replyTo) : undefined,
     DefaultContent: {
@@ -126,6 +137,10 @@ async function sendChunk(
       : undefined,
     ConfigurationSetName: params.configurationSetName,
   });
+
+  if (tenant) {
+    guardRequest(command, hasTenantName(tenant), NEEDS_NEWER);
+  }
 
   // Errors propagate raw: the caller maps them once, with the resolved region.
   const response = await sesv2Client.send(command);
@@ -184,13 +199,16 @@ function describeChunkError(error: unknown, region: string | undefined): string 
  * @param sesv2Client - SES v2 client instance
  * @param params - Batch send parameters
  * @returns Aggregated results for all entries
- * @throws {ValidationError} On an empty, oversized, or malformed entries array.
+ * @throws {ValidationError} On an empty, oversized, or malformed entries array, or a `tenant`
+ *   without a value or on a single entry.
  * @throws {CredentialsError} When the AWS credential chain produced nothing.
  */
 export async function sendBatch(
   sesv2Client: SESv2Client,
   params: SendBatchParams
 ): Promise<SendBatchResult> {
+  const tenant = readTenant(params);
+
   if (!params.entries || params.entries.length === 0) {
     throw new ValidationError('entries array must not be empty', 'entries');
   }
@@ -221,13 +239,24 @@ export async function sendBatch(
     chunkOffsets.map(async (offset) => {
       const chunk = resolved.slice(offset, offset + CHUNK_SIZE);
       try {
-        return await sendChunk(sesv2Client, params, chunk, offset);
+        return await sendChunk(sesv2Client, params, chunk, offset, tenant);
       } catch (error) {
         // Nothing was signed, so no entry was attempted. Reporting this as N
         // identical failure rows would bury one credential problem in N copies
         // of the same multi-line guidance.
         if (isCredentialsChainError(error)) {
           throw mapAwsSdkError(error, 'SES request failed');
+        }
+        const tenantError = toTenantError(error, tenant);
+        if (tenantError) {
+          const { name, message } = error as Error;
+          const code = classifyTenantFailure(name, message) ?? undefined;
+          return chunk.map((_, i) => ({
+            index: offset + i,
+            status: 'failure' as const,
+            error: tenantError.message,
+            code,
+          }));
         }
         const detail = describeChunkError(
           error,

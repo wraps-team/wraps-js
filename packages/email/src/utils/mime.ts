@@ -16,7 +16,7 @@ function generateBoundary(prefix = 'boundary'): string {
 /**
  * Encode email address with optional name
  */
-function formatEmailAddress(address: string | EmailAddress): string {
+export function formatEmailAddress(address: string | EmailAddress): string {
   if (typeof address === 'string') {
     return sanitizeHeaderValue(address, 'address');
   }
@@ -56,7 +56,7 @@ function encodeAttachment(content: Buffer | string): string {
 /**
  * Get MIME type from filename if not provided
  */
-function getMimeType(filename: string, providedType?: string): string {
+export function getMimeType(filename: string, providedType?: string): string {
   if (providedType) {
     return providedType;
   }

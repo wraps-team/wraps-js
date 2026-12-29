@@ -10,7 +10,7 @@ runtime.
 
 | Task | Package | Talks to |
 |---|---|---|
-| Send transactional email, manage SES templates, read inbound mail, read send events, manage the suppression list | `@wraps.dev/email` | AWS SES (your account) |
+| Send transactional email, manage SES templates, read inbound mail, read send events, manage the suppression list, send as an SES tenant and manage tenants | `@wraps.dev/email` | AWS SES (your account) |
 | Send SMS, manage phone numbers and opt-outs | `@wraps.dev/sms` | AWS End User Messaging (your account) |
 | Contacts, event tracking, broadcasts, workflow/template sync, agent mailboxes | `@wraps.dev/client` | `api.wraps.dev` |
 | Give an MCP host (Claude Code, Claude Desktop) email tools | `@wraps.dev/mcp` | AWS SES (your account), or the Wraps API at `api.wraps.dev/mcp`, hosted |
@@ -89,13 +89,24 @@ const { messageId } = await email.send({
 `{ email, name }`; `to`, `cc`, `bcc`, `replyTo` each accept one address or an array.
 
 Other surface on the instance: `sendBatch`, `sendTemplate`, `sendBulkTemplate`, `templates.*`
-(`create`, `createFromReact`, `update`, `get`, `list`, `delete`), `suppression.*`, and `destroy()`.
+(`create`, `createFromReact`, `update`, `get`, `list`, `delete`), `suppression.*`, `tenants.*` (`create`, `get`, `list`, `pause`, `resume`,
+`delete`), and `destroy()`.
 `email.inbox` and `email.events` are `null` unless you construct with `inboxBucketName` /
 `historyTableName` — check for null before use.
 
 For Cloudflare Workers and other `workerd` runtimes, import `@wraps.dev/email/workers`. That entry
 requires both `region` and `credentials` (no credential chain at the edge) and drops `react`,
-`attachments`, templates, inbox, events, and reply threading. The main entry does not run on Workers.
+`attachments`, templates, inbox, events, tenant management, and reply threading. The main entry does
+not run on Workers.
+
+A platform that sends for its own customers gives each one an SES tenant (`email.tenants.create`) and
+passes `tenant: 'name'` to `send`, `sendBatch` (one tenant per call) or the Workers `send`. Never pass
+`tenant` without a value: it throws. Templates and the inbox don't support tenants. A tenant can send
+as any address on its domains, so check `from` first. Catch `TenantPausedError`,
+`TenantNotReadyError` and `TenantNotFoundError`; only their messages from a send are safe to show a
+customer. Amazon wants a configuration set on every send as a tenant: the identity's default one, or
+`configurationSetName`. Sends as a tenant don't use an injected `client`: inject `sesv2Client` for the
+same account and region too.
 
 ### `@wraps.dev/sms`
 

@@ -5,6 +5,7 @@ import { CredentialsError, SandboxError } from './errors';
 vi.mock('@aws-sdk/client-sesv2', () => ({
   SendBulkEmailCommand: vi.fn(function (this: any, input: any) {
     Object.assign(this, input);
+    this.middlewareStack = { add: vi.fn() };
   }),
 }));
 
@@ -106,5 +107,77 @@ describe('sendBatch', () => {
     });
     expect(mapped).toBeInstanceOf(SandboxError);
     expect((mapped as SandboxError).region).toBe('eu-west-1');
+  });
+
+  describe('as a tenant', () => {
+    const arn = 'arn:aws:ses:us-east-1:123456789012';
+    const refusal = (name: string, message: string) =>
+      Object.assign(new Error(message), { name, $metadata: { requestId: 'req-1' } });
+
+    it.each([
+      [
+        'tenant_paused',
+        refusal(
+          'MessageRejected',
+          `Sending disabled for <${arn}:tenant/crumb-and-clover/tn-0example>. For more information, please check the resource configuration and status.`
+        ),
+      ],
+      [
+        'tenant_not_ready',
+        refusal(
+          'AccessDeniedException',
+          `Tenant not associated with resources [${arn}:identity/apps.example.com].`
+        ),
+      ],
+      [
+        'tenant_not_found',
+        refusal(
+          'NotFoundException',
+          'Tenant crumb-and-clover for AwsAccountId 123456789012 not found.'
+        ),
+      ],
+    ])('reports %s on every entry of the chunk, in our own words', async (code, error) => {
+      mockSend
+        .mockResolvedValueOnce({
+          BulkEmailEntryResults: Array.from({ length: 50 }, () => ({ Status: 'SUCCESS' })),
+        })
+        .mockRejectedValueOnce(error);
+
+      const result = await sendBatch(client, { ...params(52), tenant: 'crumb-and-clover' });
+
+      expect(result).toMatchObject({ successCount: 50, failureCount: 2 });
+      expect(result.results[0]).not.toHaveProperty('code');
+      for (const [i, entry] of result.results.slice(50).entries()) {
+        expect(entry).toEqual({
+          index: 50 + i,
+          status: 'failure',
+          code,
+          error: expect.stringContaining('crumb-and-clover'),
+        });
+        expect(entry.error).not.toMatch(/\d{12}|arn:/);
+      }
+    });
+
+    it('leaves every other failure as it was, without a code', async () => {
+      mockSend.mockRejectedValue(refusal('BadRequestException', 'Bad'));
+
+      const result = await sendBatch(client, { ...params(1), tenant: 'crumb-and-clover' });
+
+      expect(result.results).toEqual([
+        { index: 0, status: 'failure', error: 'BadRequestException: Bad' },
+      ]);
+    });
+
+    it('refuses a tenant on an entry before sending anything', async () => {
+      const batch = params(60);
+      Object.assign(batch.entries[55], { tenant: 'crumb-and-clover' });
+
+      await expect(sendBatch(client, batch)).rejects.toMatchObject({
+        name: 'ValidationError',
+        field: 'entries[55].tenant',
+        message: 'Set `tenant` on the batch: one tenant per `sendBatch` call.',
+      });
+      expect(mockSend).not.toHaveBeenCalled();
+    });
   });
 });

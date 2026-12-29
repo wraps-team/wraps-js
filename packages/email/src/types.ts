@@ -5,6 +5,7 @@ import type { SSMClient } from '@aws-sdk/client-ssm';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { AwsCredentialIdentityProvider } from '@aws-sdk/types';
 import type React from 'react';
+import type { TenantErrorCode } from './tenant-errors';
 
 /**
  * Reply-threading configuration.
@@ -120,10 +121,19 @@ export interface WrapsEmailConfig {
   dynamodbClient?: DynamoDBDocumentClient;
 
   /**
-   * Pre-configured SES v2 client for suppression list
-   * When provided, takes precedence over region/roleArn/credentials for suppression
+   * Pre-configured SES v2 client for the suppression list, `sendBatch()`, tenants, and every
+   * `send()` that names a `tenant` or runs with `api: 'v2'`
+   * When provided, takes precedence over region/roleArn/credentials for those calls
    */
   sesv2Client?: SESv2Client;
+
+  /**
+   * Set to `'v2'` to send every `send()` call through the SES v2 API, also without a `tenant`.
+   * Templates and the inbox keep using SES v1. Sends through v2 don't use `client`: when you pass
+   * your own, pass `sesv2Client` for the same account and region too.
+   * Leave it out for the default: SES v1, and v2 only for a `send()` that names a `tenant`.
+   */
+  api?: 'v2';
 
   /**
    * Enable signed reply-to threading. When set, callers can pass
@@ -209,6 +219,16 @@ export interface SendEmailParamsBase {
    * Configuration set name (for tracking opens, clicks, bounces)
    */
   configurationSetName?: string;
+
+  /**
+   * SES tenant to send as (optional). The tenant must exist, and `from`'s domain and the
+   * configuration set must be associated with it: see `email.tenants.create()`. Amazon wants a
+   * configuration set on every send as a tenant: the default one of `from`'s identity, or
+   * `configurationSetName`.
+   * A key that is present must hold a name: `undefined`, `null` and `''` are refused, so a missing
+   * value can't turn into a send outside every tenant.
+   */
+  tenant?: string;
 
   /**
    * Opt in to signed reply-to threading. When set (and `replyThreading`
@@ -484,6 +504,12 @@ export interface SendBatchParams {
    * Configuration set name (optional)
    */
   configurationSetName?: string;
+
+  /**
+   * SES tenant to send the whole batch as (optional). One tenant per call: an entry can't have its
+   * own. A key that is present must hold a name.
+   */
+  tenant?: string;
 }
 
 export interface BatchEntryResult {
@@ -498,6 +524,9 @@ export interface BatchEntryResult {
 
   /** Error message (present on failure) */
   error?: string;
+
+  /** Set when the batch failed because of its tenant. `error` is then safe to show a customer. */
+  code?: TenantErrorCode;
 }
 
 export interface SendBatchResult {
@@ -762,6 +791,8 @@ export interface SuppressionEntry {
 }
 
 export interface SuppressionListOptions {
+  /** Read this tenant's own list instead of the account's. A key that is present must hold a name. */
+  tenant?: string;
   /** Filter by reason */
   reason?: SuppressionReason;
   /** Only entries added after this date */
@@ -796,4 +827,98 @@ export interface SuppressionHistoryEntry {
   /** Bounce subtype or complaint feedback type. */
   detail?: string;
   feedbackId?: string;
+}
+
+// ============================================================
+// Tenant types
+// ============================================================
+
+/** When Amazon may pause a tenant by itself: `strict` pauses sooner, `none` never does. */
+export type TenantPausePolicy = 'standard' | 'strict' | 'none';
+
+export interface Tenant {
+  name: string;
+  /** Amazon's id. Unique, and never reused for a later tenant with the same name. */
+  id: string;
+  arn: string;
+  createdAt: Date;
+  status: 'active' | 'paused';
+  /**
+   * Who paused it: `you` (a manual pause, from this SDK or the AWS console), `policy` (the tenant's
+   * own `pausePolicy`) or `amazon` (AWS Trust & Safety; `resume()` can't undo it).
+   * `null` when it isn't paused.
+   */
+  pausedBy: 'you' | 'policy' | 'amazon' | null;
+  /** Amazon's text for the pause. It can hold AWS account details. */
+  pauseReason: string | null;
+  /** `null` when the tenant has a policy this SDK doesn't know. */
+  pausePolicy: TenantPausePolicy | null;
+  /**
+   * Whose suppression list applies. `null` when Amazon didn't report it: the tenant then uses the
+   * account's list, or the installed `@aws-sdk/client-sesv2` is older than 3.1057.0 and can't tell.
+   */
+  suppression: 'tenant' | 'account' | null;
+  /** Domains and addresses this tenant may send from. */
+  identities: string[];
+  /** Configuration sets this tenant may send with. */
+  configurationSets: string[];
+  /** True when the tenant has the tag `ManagedBy: wraps`. `delete()` needs it. */
+  managedByWraps: boolean;
+}
+
+export interface CreateTenantOptions {
+  /**
+   * 1 to 64 letters, digits, `-` and `_`, used exactly as given. Use an id you never reuse: a deleted
+   * name can be made again with a clean record.
+   */
+  name: string;
+  /**
+   * Verified domains or addresses this tenant may send from, at least one. Each one's own default
+   * configuration set is associated too. SES does not check which address on a domain is used, so
+   * check `from` yourself when tenants share a domain.
+   */
+  identities: string[];
+  /**
+   * More configuration sets this tenant may send with. Pass one when an identity has no default:
+   * Amazon wants a configuration set on every send as a tenant.
+   */
+  configurationSets?: string[];
+  /** Default for a new tenant: `standard`. Left out, an existing tenant keeps its policy. */
+  pausePolicy?: TenantPausePolicy;
+  /**
+   * `tenant` (default) gives a new tenant its own suppression list, and Amazon then ignores the
+   * account's list for it. `account` shares the account's list. An existing tenant keeps its setting.
+   */
+  suppression?: 'tenant' | 'account';
+  /** Take over an existing tenant without a `ManagedBy` tag, by adding `ManagedBy: wraps`. */
+  adopt?: boolean;
+}
+
+export interface CreateTenantResult {
+  tenant: Tenant;
+  /** False when the tenant existed already. */
+  created: boolean;
+}
+
+export interface TenantSummary {
+  name: string;
+  id: string;
+  arn: string;
+  createdAt: Date;
+  /** `null` when the installed `@aws-sdk/client-sesv2` is too old to report it. */
+  status: 'active' | 'paused' | null;
+}
+
+export interface TenantListOptions {
+  /** Only paused tenants. No other status can be filtered on. */
+  status?: 'paused';
+  /** Max tenants per page. Amazon picks the page size when it is left out. */
+  maxResults?: number;
+  /** Pagination token from the previous page. */
+  nextToken?: string;
+}
+
+export interface TenantListResult {
+  tenants: TenantSummary[];
+  nextToken?: string;
 }

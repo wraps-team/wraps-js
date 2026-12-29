@@ -409,4 +409,22 @@ describe('WrapsInbox', () => {
       expect(sentRaw).toContain('filename="report.pdf"');
     });
   });
+
+  describe('tenant', () => {
+    it.each([
+      ['reply', (inbox: WrapsInbox, options: any) => inbox.reply('email-123', options)],
+      ['forward', (inbox: WrapsInbox, options: any) => inbox.forward('email-123', options)],
+    ])('%s() refuses a tenant key before reading or sending anything', async (_name, call) => {
+      // No SES client either: the refusal comes before that check.
+      const inbox = new WrapsInbox(mockS3Client, 'test-bucket');
+
+      for (const tenant of ['crumb-and-clover', undefined]) {
+        await expect(
+          call(inbox, { from: 'support@myapp.com', to: 'a@example.com', text: 'Hi', tenant })
+        ).rejects.toMatchObject({ name: 'ValidationError', field: 'tenant' });
+      }
+      expect(mockS3Send).not.toHaveBeenCalled();
+      expect(mockSesSend).not.toHaveBeenCalled();
+    });
+  });
 });

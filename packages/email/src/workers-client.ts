@@ -1,8 +1,10 @@
 import { AwsClient } from 'aws4fetch';
 import { SESError, ValidationError } from './errors';
+import { toTenantError } from './tenant-errors';
 import type { EmailAddress, SendEmailParams, SendEmailResult } from './types';
-import { validateCustomHeaders } from './utils/headers';
+import { MAX_SIMPLE_HEADERS, validateCustomHeaders } from './utils/headers';
 import { htmlToPlainText } from './utils/html-to-text';
+import { readTenant } from './utils/tenant-name';
 import {
   normalizeEmailAddress,
   normalizeEmailAddresses,
@@ -112,6 +114,10 @@ export class WrapsEmail {
    * @param params - Email send options. `react` and `attachments` are not supported at the edge.
    * @returns Resolved with `{ messageId, requestId }` on success.
    * @throws {ValidationError} If required fields are missing or unsupported options are used.
+   * @throws {TenantPausedError} When sending is paused for the tenant.
+   * @throws {TenantNotReadyError} When the domain or the configuration set is not associated with
+   *   the tenant.
+   * @throws {TenantNotFoundError} When there is no such tenant.
    * @throws {SESError} If the SESv2 API returns a non-2xx response.
    *
    * @example
@@ -127,6 +133,7 @@ export class WrapsEmail {
    */
   async send(params: WorkerSendEmailParams): Promise<SendEmailResult> {
     const p = params as SendEmailParams;
+    const tenant = readTenant(p);
 
     if (p.react) {
       throw new ValidationError(
@@ -138,7 +145,7 @@ export class WrapsEmail {
       throw new ValidationError('attachments are not supported at the edge', 'attachments');
     }
     if (p.headers) {
-      validateCustomHeaders(p.headers);
+      validateCustomHeaders(p.headers, tenant ? MAX_SIMPLE_HEADERS : undefined);
     }
 
     validateEmailParams(p);
@@ -151,7 +158,7 @@ export class WrapsEmail {
     });
 
     if (!res.ok) {
-      throw await this.mapSesV2Error(res);
+      throw await this.mapSesV2Error(res, tenant);
     }
 
     const requestId = res.headers.get('x-amzn-requestid') ?? 'unknown';
@@ -178,6 +185,7 @@ export class WrapsEmail {
     if (text) body.Text = { Data: text, Charset: 'UTF-8' };
 
     const payload: Record<string, unknown> = {
+      ...(params.tenant ? { TenantName: params.tenant } : {}),
       FromEmailAddress: normalizeEmailAddress(params.from),
       Destination: {
         ToAddresses: normalizeEmailAddresses(params.to),
@@ -206,7 +214,7 @@ export class WrapsEmail {
     return payload;
   }
 
-  private async mapSesV2Error(res: Response): Promise<SESError> {
+  private async mapSesV2Error(res: Response, tenant: string | undefined): Promise<SESError> {
     const requestId = res.headers.get('x-amzn-requestid') ?? 'unknown';
     const code = (res.headers.get('x-amzn-errortype') ?? 'Unknown').split(':')[0] || 'Unknown';
 
@@ -217,6 +225,12 @@ export class WrapsEmail {
     } catch {
       message = (await res.text().catch(() => '')) || message;
     }
+
+    const tenantError = toTenantError(
+      Object.assign(new Error(message), { name: code, $metadata: { requestId } }),
+      tenant
+    );
+    if (tenantError) return tenantError;
 
     const retryable = res.status === 429 || res.status >= 500;
     return new SESError(message, code, requestId, retryable);

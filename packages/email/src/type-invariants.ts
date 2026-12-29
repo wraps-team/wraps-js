@@ -9,7 +9,14 @@
  * and threw in production.
  */
 import type React from 'react';
-import type { SendEmailParams } from './types';
+import type {
+  BatchEmailEntry,
+  BulkTemplateDestination,
+  SendBatchParams,
+  SendBulkTemplateParams,
+  SendEmailParams,
+  SendTemplateParams,
+} from './types';
 import type { WorkerSendEmailParams } from './workers-client';
 
 const from = 'sender@example.com';
@@ -55,3 +62,36 @@ export const workerNoBody: WorkerSendEmailParams = { from, to, subject };
 
 // @ts-expect-error - react is not supported at the edge
 export const workerReact: WorkerSendEmailParams = { from, to, subject, react: reactBody };
+
+// `tenant` works on send(), the edge send() and a whole batch.
+const tenant = 'crumb-and-clover';
+export const tenantSend: SendEmailParams = { from, to, subject, text: 'hi', tenant };
+export const tenantWorker: WorkerSendEmailParams = { from, to, subject, text: 'hi', tenant };
+export const tenantBatch: SendBatchParams = {
+  from,
+  entries: [{ to, subject, text: 'hi' }],
+  tenant,
+};
+
+export const tenantTemplate: SendTemplateParams = {
+  from,
+  to,
+  template: 'welcome',
+  templateData: {},
+  // @ts-expect-error - templates use SES v1, which has no tenants
+  tenant,
+};
+
+export const tenantBulkTemplate: SendBulkTemplateParams = {
+  from,
+  template: 'welcome',
+  destinations: [],
+  // @ts-expect-error - templates use SES v1, which has no tenants
+  tenant,
+};
+
+// @ts-expect-error - a batch has one tenant, set on the batch
+export const tenantEntry: BatchEmailEntry = { to, subject, text: 'hi', tenant };
+
+// @ts-expect-error - templates use SES v1, which has no tenants
+export const tenantDestination: BulkTemplateDestination = { to, templateData: {}, tenant };

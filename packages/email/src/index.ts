@@ -18,6 +18,9 @@ export type {
 export { WrapsReplyThreading } from './reply-threading';
 export { encodeReplyToken, generateConversationId, generateSendId } from './reply-token-codec';
 export { WrapsEmailSuppression } from './suppression';
+export type { TenantErrorCode } from './tenant-errors';
+export { TenantNotFoundError, TenantNotReadyError, TenantPausedError } from './tenant-errors';
+export { WrapsEmailTenants } from './tenants';
 export type {
   Attachment,
   BatchEmailEntry,
@@ -25,6 +28,8 @@ export type {
   BulkTemplateDestination,
   CreateTemplateFromReactParams,
   CreateTemplateParams,
+  CreateTenantOptions,
+  CreateTenantResult,
   EmailAddress,
   EmailEvent,
   EmailListOptions,
@@ -56,6 +61,11 @@ export type {
   SuppressionReason,
   Template,
   TemplateMetadata,
+  Tenant,
+  TenantListOptions,
+  TenantListResult,
+  TenantPausePolicy,
+  TenantSummary,
   UpdateTemplateParams,
   WrapsEmailConfig,
 } from './types';
