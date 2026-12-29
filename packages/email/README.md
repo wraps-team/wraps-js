@@ -163,10 +163,20 @@ npx wraps email status --region <region>
 Wraps Email uses the AWS credential chain in the following order:
 
 1. Pre-configured `client` passed to the constructor
-2. `roleArn` (OIDC federation on Vercel, GitHub Actions, EKS)
+2. `roleArn`, or the `AWS_ROLE_ARN` variable (OIDC federation on Vercel, GitHub Actions, EKS)
 3. Explicit credentials passed to the constructor
 4. Environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`)
 5. Shared credentials file (`~/.aws/credentials`), AWS SSO, IAM role (EC2, ECS, Lambda)
+
+This order applies to every AWS service the client uses, not only sending: a role
+used for the inbox, event history or reply threading needs those permissions too.
+An injected `client` is used for SES v1 calls only. The other services then use
+their own injected client, else `credentials`, else the AWS chain, and ignore
+`roleArn` and `AWS_ROLE_ARN`.
+
+The role `wraps email init` creates has no `ssm:GetParameter`. For reply threading,
+allow it on `parameter/wraps/email/reply-secret/*` (the default `parameterPrefix`), or pass `replyThreading.ssmClient`.
+Without it, `send()` with a `conversationId` fails.
 
 When none of them produce credentials, `send()` throws a `CredentialsError`
 listing every option — it does not leak the AWS SDK's raw
@@ -744,7 +754,7 @@ interface WrapsEmailConfig {
   client?: SESClient;
 
   // Pre-configured S3 client for inbox operations.
-  // Takes precedence over region/credentials for inbox.
+  // Takes precedence over region/roleArn/credentials for inbox.
   s3Client?: S3Client;
 
   // S3 bucket name for inbound email storage.
@@ -753,11 +763,13 @@ interface WrapsEmailConfig {
 
   // AWS region for SES. When omitted, resolved from AWS_REGION, then
   // AWS_DEFAULT_REGION, then the active profile, then us-east-1 as a last
-  // resort. Ignored if `client` is provided.
+  // resort. Not used for `client` when that is provided; the other AWS clients
+  // still use it.
   region?: string;
 
   // AWS credentials — static or a credential provider (e.g. Vercel OIDC).
-  // Falls back to the AWS credential chain if omitted. Ignored if `client` is provided.
+  // Falls back to the AWS credential chain if omitted. Not used for `client` when
+  // that is provided; the other AWS clients still use it.
   credentials?:
     | { accessKeyId: string; secretAccessKey: string; sessionToken?: string }
     | AwsCredentialIdentityProvider;
@@ -767,10 +779,11 @@ interface WrapsEmailConfig {
   roleArn?: string;
 
   // Role session name for AssumeRole (defaults to 'wraps-email-session').
-  // Only used when roleArn is provided. Ignored if `client` is provided.
+  // Only used when a role is set (roleArn or AWS_ROLE_ARN). Ignored if `client` is provided.
   roleSessionName?: string;
 
-  // Custom SES endpoint, e.g. for LocalStack. Ignored if `client` is provided.
+  // Custom endpoint for every AWS client the SDK builds, e.g. for LocalStack.
+  // Not used for `client` when that is provided; the other AWS clients still use it.
   endpoint?: string;
 
   // DynamoDB table name for email event history.
@@ -778,11 +791,11 @@ interface WrapsEmailConfig {
   historyTableName?: string;
 
   // Pre-configured DynamoDB DocumentClient for events.
-  // Takes precedence over region/credentials for events.
+  // Takes precedence over region/roleArn/credentials for events.
   dynamodbClient?: DynamoDBDocumentClient;
 
   // Pre-configured SES v2 client for the suppression list.
-  // Takes precedence over region/credentials for suppression.
+  // Takes precedence over region/roleArn/credentials for suppression.
   sesv2Client?: SESv2Client;
 
   // Enable signed reply-to threading (see "Reply threading" above).
