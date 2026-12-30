@@ -13,6 +13,7 @@ const TENANT_ARN = `arn:aws:ses:us-east-1:${ACCOUNT}:tenant/crumb-and-clover/tn-
 const PAUSED = `Sending disabled for <${TENANT_ARN}>. For more information, please check the resource configuration and status.`;
 const NOT_READY = `Tenant not associated with resources [arn:aws:ses:us-east-1:${ACCOUNT}:identity/apps.example.com, arn:aws:ses:us-east-1:${ACCOUNT}:configuration-set/my-set].`;
 const NOT_FOUND = `Tenant crumb-and-clover for AwsAccountId ${ACCOUNT} not found.`;
+const NOT_FOUND_LIST = 'The requested tenant <crumb-and-clover> does not exist.';
 
 function awsError(name: string, message: string) {
   return Object.assign(new Error(message), { name, $metadata: { requestId: 'req-1' } });
@@ -23,6 +24,7 @@ describe('classifyTenantFailure', () => {
     ['MessageRejected', PAUSED, 'tenant_paused'],
     ['AccessDeniedException', NOT_READY, 'tenant_not_ready'],
     ['NotFoundException', NOT_FOUND, 'tenant_not_found'],
+    ['NotFoundException', NOT_FOUND_LIST, 'tenant_not_found'],
     // A sender in front of SES may write its own text after Amazon's start.
     ['MessageRejected', 'Sending disabled for this app', 'tenant_paused'],
   ])('%s: %s', (name, message, code) => {
@@ -46,6 +48,11 @@ describe('classifyTenantFailure', () => {
       'a missing configuration set',
       'NotFoundException',
       'Configuration set my-set does not exist.',
+    ],
+    [
+      'a missing configuration set named in brackets',
+      'NotFoundException',
+      'The requested configuration set <x> does not exist.',
     ],
     [
       'an address that is not on a tenant list',

@@ -640,7 +640,7 @@ await email.send({
 
 `create()` looks up every identity and configuration set first, so a typo creates nothing. It also associates each identity's own default configuration set. Calling it again is safe: it returns `created: false` and adds what is missing.
 
-Amazon wants a configuration set on every send as a tenant. When your identity has no default one, pass a set in `configurationSets` and name it as `configurationSetName` when you send.
+A configuration set is optional for a send as a tenant: Amazon accepted a send with none on the send, the identity or the tenant. A set you do name must be associated with the tenant, or the send throws `TenantNotReadyError`. Pass one in `configurationSets` to allow it.
 
 | Option of `create()` | |
 |---|---|
@@ -731,14 +731,16 @@ Fill in `REGION`, `ACCOUNT` and the example names.
 
 **Manage tenants.** `create()` tags the new tenant, and Amazon asks for `ses:TagResource` on every tagged create, so this policy includes it for the tag `ManagedBy: wraps`. That also lets `adopt: true` work, and it means that this role can mark any tenant as made by Wraps and then delete it. The tag guards against mistakes, not against this role.
 
+Amazon checks `ses:GetTenant` against resource `*` when the tenant doesn't exist, so it sits with `ses:ListTenants`: with `tenant/*` alone, `get()`, `pause()` and `delete()` of a missing tenant fail with a missing permission.
+
 ```json
 {
   "Version": "2012-10-17",
   "Statement": [
-    { "Effect": "Allow", "Action": "ses:ListTenants", "Resource": "*" },
+    { "Effect": "Allow", "Action": ["ses:ListTenants", "ses:GetTenant"], "Resource": "*" },
     {
       "Effect": "Allow",
-      "Action": ["ses:GetTenant", "ses:ListTenantResources", "ses:GetReputationEntity"],
+      "Action": ["ses:ListTenantResources", "ses:GetReputationEntity"],
       "Resource": "arn:aws:ses:REGION:ACCOUNT:tenant/*"
     },
     {
@@ -785,7 +787,7 @@ Fill in `REGION`, `ACCOUNT` and the example names.
 }
 ```
 
-**Send as one tenant.** This policy limits a role to one tenant and one `from` address. It leaves out `ses:SendBulkEmail` (`sendBatch()`), because Amazon has no `ses:FromAddress` condition there.
+**Send as one tenant.** This policy limits a role to one tenant and one `from` address. It leaves out `ses:SendBulkEmail`, so `sendBatch()` is refused. Don't add that action without conditions: in our test, a role that had it could send a batch as another tenant and from another address when the batch named no configuration set.
 
 ```json
 {
