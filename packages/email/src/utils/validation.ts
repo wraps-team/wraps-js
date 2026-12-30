@@ -107,7 +107,7 @@ function describeAddress(address: string | EmailAddress): string {
 /**
  * Extract email from RFC 5322 format strings like "Name <email>" or "email"
  */
-function extractEmail(address: string): string {
+export function extractEmail(address: string): string {
   // Match email in angle brackets: "Name <email>" or just "<email>"
   const angleMatch = address.match(/<([^>]+)>/);
   if (angleMatch) {

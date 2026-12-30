@@ -53,6 +53,7 @@ import { buildRawEmailMessage } from './utils/mime';
 import { buildSimpleEmailInput, type SimpleEmailParts } from './utils/simple-content';
 import { readTenant, refuseTenant } from './utils/tenant-name';
 import {
+  extractEmail,
   normalizeEmailAddress,
   normalizeEmailAddresses,
   validateEmailParams,
@@ -572,12 +573,14 @@ export class WrapsEmail {
     }
 
     if (params.conversationId && this.replyThreading) {
-      const fromStr = normalizeEmailAddress(params.from);
-      const atIndex = fromStr.lastIndexOf('@');
+      // Take the bare address out of "Name <addr>" before reading its domain.
+      const fromAddr =
+        typeof params.from === 'string' ? extractEmail(params.from) : params.from.email;
+      const atIndex = fromAddr.lastIndexOf('@');
       if (atIndex === -1) {
         throw new ValidationError('from address must contain @', 'from');
       }
-      const fromDomain = fromStr.slice(atIndex + 1).toLowerCase();
+      const fromDomain = fromAddr.slice(atIndex + 1).toLowerCase();
       const result = await this.replyThreading.generateReplyTo({
         fromDomain,
         replyDomain: this.replyDomainOverride,

@@ -47,6 +47,7 @@ vi.mock('@aws-sdk/client-ses', () => {
 // Mock validation
 vi.mock('./utils/validation', () => ({
   validateEmailParams: vi.fn(),
+  extractEmail: vi.fn((addr: string) => addr),
   normalizeEmailAddress: vi.fn((addr) => (typeof addr === 'string' ? addr : addr.email)),
   normalizeEmailAddresses: vi.fn((addrs) => (Array.isArray(addrs) ? addrs : [addrs])),
 }));
