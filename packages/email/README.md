@@ -640,7 +640,7 @@ await email.send({
 
 `create()` looks up every identity and configuration set first, so a typo creates nothing. It also associates each identity's own default configuration set. Calling it again is safe: it returns `created: false` and adds what is missing.
 
-A configuration set is optional for a send as a tenant: in our test Amazon accepted a send with none on the send, the identity or the tenant, although its [guide](https://docs.aws.amazon.com/ses/latest/dg/tenants.html) asks for one. A set that the send does use must be associated with the tenant, or the send throws `TenantNotReadyError`. That is the one you name as `configurationSetName`, or else the default one of `from`'s identity. `create()` associates the sets in `configurationSets` and the default each identity has at that moment. When an identity gets another default later, call `create()` again with the same options. Do it right away: Amazon can take a few minutes to apply a new default, so in our test some sends still went through at first and later all of them failed.
+A configuration set is optional for a send as a tenant: in our test Amazon accepted a send with none on the send, the identity or the tenant, although its [guide](https://docs.aws.amazon.com/ses/latest/dg/tenants.html) asks for one. A set that the send does use must be associated with the tenant, or the send throws `TenantNotReadyError`. That is the one you name as `configurationSetName`, or else the default one of `from`'s identity. `create()` associates the sets in `configurationSets` and the default each identity has at that moment. When an identity gets another default later, call `create()` again with the same options as soon as you change it. A send that still works just after the change proves nothing: in our test Amazon accepted some sends that named no set and refused others for at least two minutes, and from about six minutes on refused all of them until `create()` ran again.
 
 | Option of `create()` | |
 |---|---|
@@ -787,9 +787,11 @@ Amazon checks `ses:GetTenant` against resource `*` when the tenant doesn't exist
 }
 ```
 
-**Send as one tenant.** This policy limits a role to one tenant and one `from` address, for `send()` and `sendBatch()`. Under `Resource`, list every configuration set the role sends with, including the default one of `from`'s identity: a send that names no set still uses that default, and Amazon refuses it when the policy doesn't list it.
+**Send as one tenant.** This policy limits a role to one tenant and one `from` address, for `send()` and `sendBatch()`. Under `Resource`, list every configuration set the role sends with, including the default one of `from`'s identity: a send that names no set still uses that default, and Amazon refuses it when the policy doesn't list it. With the default set listed we tested `send()`, not `sendBatch()`.
 
-Keep both conditions on all three actions. Without `ses:TenantName` the role can send as any tenant, and without `ses:FromAddress` from any address of the identity. Amazon's [list of condition keys](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonsimpleemailservicev2.html) doesn't name `ses:FromAddress` for `ses:SendBulkEmail`, but in our test it limited batches as well. If Amazon stopped filling it in, this policy would refuse batches, not let more through.
+Keep both conditions on all three actions. Without `ses:TenantName` the role can send as any tenant, and without `ses:FromAddress` from any address of the identity. Amazon's [list of condition keys](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonsimpleemailservicev2.html) doesn't name `ses:FromAddress` for `ses:SendBulkEmail`, but in our test it limited batches as well. If Amazon stopped filling it in, this policy would refuse batches, not let more through, as long as no other policy on the role allows `ses:SendBulkEmail`. We tested `from` as a plain address only: if you send with a display name, check that it still passes.
+
+A refused `sendBatch()` doesn't throw. Each entry comes back as a failure, with an `error` that can name your role and account, so keep it in your own logs.
 
 ```json
 {
