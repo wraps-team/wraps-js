@@ -10,6 +10,7 @@ Beautiful email SDK for AWS SES with React.email support.
 - Automatic AWS credential chain resolution
 - Template management (create, update, delete, list)
 - Bulk email sending (up to 50 recipients)
+- Tenants for platforms: send as one customer, and pause one without stopping the others
 - Signed reply threading for agent-style inbound (conversation id survives any email client)
 - Zero vendor lock-in - just a thin wrapper around AWS SES
 - **Dual CJS + ESM builds** - works with any bundler or Node.js
@@ -88,7 +89,7 @@ wrangler secret put AWS_SECRET_ACCESS_KEY
 ### Supported fields
 
 `from`, `to`, `cc`, `bcc`, `replyTo`, `subject`, `html`, `text`, `tags`,
-`configurationSetName`, `headers`.
+`configurationSetName`, `headers`, `tenant`.
 
 When `html` is provided without `text`, plain text is auto-generated (same as the
 Node entry).
@@ -99,7 +100,7 @@ Node entry).
 |---|---|---|
 | `react` | Requires `react-dom/server` (Node built-ins) | Render to HTML before calling `send()` |
 | `attachments` | MIME serialisation requires `Buffer` | Use the Node entry or pre-encode |
-| Templates / inbox / events | Depend on `@aws-sdk/*` clients | Use the Node entry |
+| Templates / inbox / events / managing tenants | Depend on `@aws-sdk/*` clients | Use the Node entry |
 | Reply threading | Requires AWS SSM | Use the Node entry |
 
 ### Security note
@@ -254,7 +255,7 @@ await email.send({
 
 ### Send with attachments
 
-Send emails with file attachments (PDFs, images, documents, etc.). The SDK automatically handles MIME encoding and uses AWS SES SendRawEmail under the hood.
+Send emails with file attachments (PDFs, images, documents, etc.). The SDK automatically handles MIME encoding and uses AWS SES SendRawEmail under the hood, or SES v2 `SendEmail` with a `tenant` or `api: 'v2'`.
 
 ```typescript
 // Single attachment
@@ -371,7 +372,9 @@ and length limits SESv2 enforces.
 On the Node client, passing `headers` (with or without `attachments`)
 transparently switches the send to `SendRawEmail` — the same MIME path
 attachments use — since the plain `SendEmail` API has no header field. The
-edge client sends headers natively via SESv2 `Content.Simple.Headers`.
+edge client sends headers natively via SESv2 `Content.Simple.Headers`. So does
+a Node send with a `tenant` or with `api: 'v2'`. SES takes at most 15 custom
+headers that way, and the SDK checks this before the call when either is set.
 
 ### Send with tags (for SES tracking)
 
@@ -616,9 +619,193 @@ for (const entry of result.results) {
 
 Full reference: https://wraps.dev/docs/sdk-reference#send-batch
 
+## Sending for your customers (tenants)
+
+If your product sends email for its own customers, give each customer an [SES tenant](https://docs.aws.amazon.com/ses/latest/dg/tenants.html). When one customer's mail goes bad, that tenant is paused and the others keep sending.
+
+```typescript
+const { tenant, created } = await email.tenants.create({
+  name: 'crumb-and-clover',          // 1 to 64 letters, digits, "-" and "_"
+  identities: ['apps.example.com'],  // verified domains this tenant may send from
+});
+
+await email.send({
+  tenant: 'crumb-and-clover',
+  from: 'orders@apps.example.com',
+  to: 'ada@example.com',
+  subject: 'Your order is ready',
+  html: '<p>See you at 4.</p>',
+});
+```
+
+`create()` looks up every identity and configuration set first, so a typo creates nothing. It also associates each identity's own default configuration set. Calling it again is safe: it returns `created: false` and adds what is missing.
+
+Amazon wants a configuration set on every send as a tenant. When your identity has no default one, pass a set in `configurationSets` and name it as `configurationSetName` when you send.
+
+| Option of `create()` | |
+|---|---|
+| `name` | Used exactly as given. Use an id you never reuse: a deleted name can be made again with a clean record |
+| `identities` | At least one verified domain or address |
+| `configurationSets` | More configuration sets this tenant may send with |
+| `pausePolicy` | When Amazon pauses the tenant by itself: `'standard'` (default), `'strict'` or `'none'`. An existing tenant keeps its policy when you leave this out |
+| `suppression` | `'tenant'` (default) gives a new tenant its own suppression list. `'account'` shares the account's list. An existing tenant keeps its setting |
+| `adopt` | `true` takes over a tenant that Wraps didn't make, by adding the tag `ManagedBy: wraps`. A tenant whose `ManagedBy` tag has another value is always refused |
+
+### Send as a tenant
+
+`send()`, `sendBatch()` and the edge client's `send()` take `tenant`. One `sendBatch()` call has one tenant: set it on the call, not on an entry.
+
+- When the `tenant` key is present it must hold a name. `undefined`, `null` and `''` throw a `ValidationError`, so a missing value in your code can't turn into a send outside every tenant.
+- A send as a tenant goes through SES v2, with at most 15 custom headers. It doesn't use `client`. If you pass your own `client`, pass `sesv2Client` for the same account and region too. Without it, the SDK builds one from `region` and `credentials`, or from the default AWS credentials.
+- Templates (`sendTemplate()`, `sendBulkTemplate()`) and inbox replies and forwards don't support tenants. They use SES v1, which has none, and they throw when you pass `tenant`.
+- `configurationSetName` is passed through as it is. The SDK never adds one, and adds no tags of its own.
+
+`new WrapsEmail({ api: 'v2' })` sends every `send()` through SES v2, also without a `tenant`. Use it when something in front of SES picks the tenant for you. Templates and the inbox keep using SES v1.
+
+### Check `from` yourself
+
+SES checks that a domain is associated with the tenant, not which address on it is used. A tenant on a shared domain can send as any address on that domain or on its subdomains. Check `from` in your own code before you call `send()`, and use a separate sending domain for your customers' mail, not the domain your own mail comes from.
+
+### When a tenant can't send
+
+| Case | `send()` throws | `code` on each `sendBatch()` entry |
+|---|---|---|
+| Sending is paused for this tenant | `TenantPausedError` | `tenant_paused` |
+| The domain or configuration set isn't associated with it | `TenantNotReadyError` | `tenant_not_ready` |
+| There is no tenant with this name | `TenantNotFoundError` | `tenant_not_found` |
+
+```typescript
+import { TenantPausedError } from '@wraps.dev/email';
+
+try {
+  await email.send({ tenant: 'crumb-and-clover', ... });
+} catch (error) {
+  if (error instanceof TenantPausedError) {
+    showToCustomer(error.message); // Sending is paused for tenant "crumb-and-clover".
+  }
+}
+```
+
+The `message` of these three errors from a send, and the `error` text of a batch entry with a `code`, is our own text and safe to show your customer. The one from `resume()` is meant for you. Other AWS errors can hold your account number and ARNs, and so can `error.cause` and `tenant.pauseReason`: keep those in your own logs.
+
+### Pause, resume, list and delete
+
+```typescript
+const tenant = await email.tenants.get('crumb-and-clover'); // null when there is none
+tenant?.status;      // 'active' or 'paused'
+tenant?.pausedBy;    // 'you', 'policy' (its pausePolicy), 'amazon', or null
+tenant?.pauseReason;
+
+await email.tenants.pause('crumb-and-clover');
+await email.tenants.resume('crumb-and-clover');
+
+const { tenants, nextToken } = await email.tenants.list({ status: 'paused' });
+
+await email.tenants.delete('crumb-and-clover');
+```
+
+- `resume()` throws `TenantPausedError` when Amazon itself paused the tenant. Answer the AWS support case about it. Your own pause is cleared all the same, so the tenant sends again as soon as Amazon lets it. Call `pause()` again if you don't want that.
+- `delete()` removes only the tenant, never a domain or a configuration set. It refuses a tenant without the tag `ManagedBy: wraps`.
+- **A pause stops one tenant, but every tenant still counts toward your AWS account's reputation.** Enough bad mail from your tenants can still get the whole account reviewed or paused.
+- **A tenant locks its domain and configuration set.** SES won't delete them while they are associated with a tenant. Delete the tenants before you run `wraps email domains remove` or `wraps email destroy`.
+- Amazon charges for tenants: on pay-as-you-go, $0.005 per tenant per month plus $0.005 per 1,000 emails. See the [SES pricing page](https://aws.amazon.com/ses/pricing/).
+
+### A tenant's own suppression list
+
+By default a new tenant has its own list, so a bounce or complaint for one customer doesn't block that address for the others. **Amazon then ignores the account's list for this tenant**: an address on the account's list still gets this tenant's mail. The `suppression` methods take a `tenant`:
+
+```typescript
+await email.suppression.get('ada@example.com', { tenant: 'crumb-and-clover' });
+await email.suppression.add('ada@example.com', 'COMPLAINT', { tenant: 'crumb-and-clover' });
+await email.suppression.remove('ada@example.com', { tenant: 'crumb-and-clover' });
+await email.suppression.list({ tenant: 'crumb-and-clover' });
+```
+
+A tenant that shares the account's list doesn't use its own: call these methods without `tenant` for it. That is a tenant made with `suppression: 'account'`, and usually one you took over with `adopt`. `tenants.get()` then shows `suppression` as `null` or `'account'`. Suppression settings on a configuration set win over the tenant's.
+
+These calls, and `create()` with `suppression: 'tenant'`, need `@aws-sdk/client-sesv2` 3.1057.0 or later. An older version drops these fields from the request without an error, so the SDK checks the finished request and throws a `WrapsEmailError` instead of sending it. `email.tenants.list({ status: 'paused' })` is checked the same way and needs a newer version still.
+
+### AWS permissions
+
+Fill in `REGION`, `ACCOUNT` and the example names.
+
+**Manage tenants.** `create()` tags the new tenant, and Amazon asks for `ses:TagResource` on every tagged create, so this policy includes it for the tag `ManagedBy: wraps`. That also lets `adopt: true` work, and it means that this role can mark any tenant as made by Wraps and then delete it. The tag guards against mistakes, not against this role.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "ses:ListTenants", "Resource": "*" },
+    {
+      "Effect": "Allow",
+      "Action": ["ses:GetTenant", "ses:ListTenantResources", "ses:GetReputationEntity"],
+      "Resource": "arn:aws:ses:REGION:ACCOUNT:tenant/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["ses:GetEmailIdentity", "ses:GetConfigurationSet", "ses:CreateTenantResourceAssociation"],
+      "Resource": ["arn:aws:ses:REGION:ACCOUNT:identity/*", "arn:aws:ses:REGION:ACCOUNT:configuration-set/*"]
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ses:CreateTenant",
+      "Resource": "arn:aws:ses:REGION:ACCOUNT:tenant/*",
+      "Condition": { "StringEquals": { "aws:RequestTag/ManagedBy": "wraps" } }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ses:TagResource",
+      "Resource": "arn:aws:ses:REGION:ACCOUNT:tenant/*",
+      "Condition": {
+        "StringEquals": { "aws:RequestTag/ManagedBy": "wraps" },
+        "ForAllValues:StringEquals": { "aws:TagKeys": ["ManagedBy"] }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ses:DeleteTenant",
+        "ses:CreateTenantResourceAssociation",
+        "ses:UpdateReputationEntityCustomerManagedStatus",
+        "ses:UpdateReputationEntityPolicy",
+        "ses:GetSuppressedDestination",
+        "ses:ListSuppressedDestinations",
+        "ses:PutSuppressedDestination",
+        "ses:DeleteSuppressedDestination"
+      ],
+      "Resource": "arn:aws:ses:REGION:ACCOUNT:tenant/*",
+      "Condition": { "StringEquals": { "aws:ResourceTag/ManagedBy": "wraps" } }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ses:UpdateReputationEntityPolicy",
+      "Resource": "arn:aws:ses:REGION:aws:reputation-policy/*"
+    }
+  ]
+}
+```
+
+**Send as one tenant.** This policy limits a role to one tenant and one `from` address. It leaves out `ses:SendBulkEmail` (`sendBatch()`), because Amazon has no `ses:FromAddress` condition there.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": ["arn:aws:ses:REGION:ACCOUNT:identity/apps.example.com", "arn:aws:ses:REGION:ACCOUNT:configuration-set/my-set"],
+      "Condition": {
+        "StringEquals": { "ses:TenantName": "crumb-and-clover", "ses:FromAddress": "orders@apps.example.com" }
+      }
+    }
+  ]
+}
+```
+
 ## Suppression List
 
-Check, add, remove, and list entries on the SES account-level suppression list. Always available (no config flag required).
+Check, add, remove, and list entries on the SES account-level suppression list, or on [one tenant's own list](#a-tenants-own-suppression-list) with `{ tenant }`. Always available (no config flag required).
 
 ```typescript
 const suppressed = await email.suppression.get('user@example.com');
@@ -732,6 +919,12 @@ try {
 `SandboxError` extends `SESError`, so existing `instanceof SESError` handling
 keeps working unchanged.
 
+A send as a tenant can also throw `TenantPausedError`, `TenantNotReadyError` or
+`TenantNotFoundError`. They extend `SESError` too: `code` keeps Amazon's error name,
+`tenant` is the name you passed, and Amazon's own text is in `cause`. See
+[When a tenant can't send](#when-a-tenant-cant-send). `tenants.resume()` throws
+`TenantPausedError` too, with `code` `'Unknown'` and no `cause`: Amazon refused no request there.
+
 `sendBatch()` never throws on send failure — partial *and* total failures come
 back as per-entry outcomes in its resolved `SendBatchResult`, including
 chunk-level SES errors. Only input validation throws. Always inspect the result:
@@ -794,9 +987,14 @@ interface WrapsEmailConfig {
   // Takes precedence over region/roleArn/credentials for events.
   dynamodbClient?: DynamoDBDocumentClient;
 
-  // Pre-configured SES v2 client for the suppression list.
-  // Takes precedence over region/roleArn/credentials for suppression.
+  // Pre-configured SES v2 client for the suppression list, sendBatch(), tenants,
+  // and every send() with a `tenant` or with `api: 'v2'`.
+  // Takes precedence over region/roleArn/credentials for those calls.
   sesv2Client?: SESv2Client;
+
+  // 'v2' sends every send() through SES v2, also without a `tenant`. Templates and the
+  // inbox keep using SES v1. Leave it out for the default.
+  api?: 'v2';
 
   // Enable signed reply-to threading (see "Reply threading" above).
   // When set, send()/sendTemplate()/etc. accept `conversationId` to mint a
@@ -835,9 +1033,15 @@ Main client class for sending emails via AWS SES.
 - `templates.get(name: string): Promise<Template>` - Get template details
 - `templates.list(): Promise<TemplateMetadata[]>` - List all templates
 - `templates.delete(name: string): Promise<void>` - Delete template
-- `suppression.get(email: string): Promise<SuppressionEntry | null>` - Check if an email is suppressed
-- `suppression.add(email: string, reason: SuppressionReason): Promise<void>` - Add an email to the suppression list
-- `suppression.remove(email: string): Promise<void>` - Remove an email from the suppression list
+- `tenants.create(options: CreateTenantOptions): Promise<CreateTenantResult>` - Create a tenant, or add what an existing one is missing
+- `tenants.get(name: string): Promise<Tenant | null>` - Get a tenant, with who paused it and what it may send with
+- `tenants.list(options?: TenantListOptions): Promise<TenantListResult>` - List tenants, or only paused ones
+- `tenants.pause(name: string): Promise<void>` - Stop one tenant from sending
+- `tenants.resume(name: string): Promise<void>` - Let a paused tenant send again
+- `tenants.delete(name: string): Promise<void>` - Delete a tenant that Wraps made
+- `suppression.get(email: string, options?: { tenant?: string }): Promise<SuppressionEntry | null>` - Check if an email is suppressed
+- `suppression.add(email: string, reason: SuppressionReason, options?: { tenant?: string }): Promise<void>` - Add an email to the suppression list
+- `suppression.remove(email: string, options?: { tenant?: string }): Promise<void>` - Remove an email from the suppression list
 - `suppression.list(options?: SuppressionListOptions): Promise<SuppressionListResult>` - List suppressed emails
 - `inbox.list(options?: InboxListOptions): Promise<InboxListResult>` - List inbound emails (when `inboxBucketName` is configured)
 - `inbox.get(emailId: string): Promise<InboxEmail>` - Get a parsed inbound email

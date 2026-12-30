@@ -20,7 +20,11 @@ import type {
 import { assertNoHeaderInjection } from './utils/headers';
 import { escapeHtml } from './utils/html-escape';
 import { buildRawEmailMessage } from './utils/mime';
+import { refuseTenant } from './utils/tenant-name';
 import { normalizeEmailAddress, normalizeEmailAddresses } from './utils/validation';
+
+const INBOX_TENANT =
+  'Inbox replies and forwards do not support `tenant`: they use SES v1, which has no tenants. Use send().';
 
 /**
  * WrapsInbox - Read and manage inbound emails stored in S3
@@ -227,6 +231,7 @@ export class WrapsInbox {
    * - wrapped: Builds a new message wrapping the original content
    */
   async forward(emailId: string, options: InboxForwardOptions): Promise<SendEmailResult> {
+    refuseTenant(options, 'tenant', INBOX_TENANT);
     const ses = this.requireSES();
     const passthrough = options.passthrough !== false;
 
@@ -346,6 +351,7 @@ export class WrapsInbox {
    * Reply to an inbound email with proper threading headers (In-Reply-To, References)
    */
   async reply(emailId: string, options: InboxReplyOptions): Promise<SendEmailResult> {
+    refuseTenant(options, 'tenant', INBOX_TENANT);
     const ses = this.requireSES();
     const email = await this.get(emailId);
 

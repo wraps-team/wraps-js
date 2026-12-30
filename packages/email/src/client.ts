@@ -12,7 +12,7 @@ import {
   SendTemplatedEmailCommand,
   UpdateTemplateCommand,
 } from '@aws-sdk/client-ses';
-import { SESv2Client } from '@aws-sdk/client-sesv2';
+import { SESv2Client, SendEmailCommand as SendEmailV2Command } from '@aws-sdk/client-sesv2';
 import { SSMClient } from '@aws-sdk/client-ssm';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { sendBatch as sendBatchImpl } from './batch';
@@ -22,6 +22,8 @@ import { WrapsInbox } from './inbox';
 import { renderReactEmail } from './react';
 import { WrapsReplyThreading } from './reply-threading';
 import { WrapsEmailSuppression } from './suppression';
+import { toTenantError } from './tenant-errors';
+import { WrapsEmailTenants } from './tenants';
 import type {
   CreateTemplateFromReactParams,
   CreateTemplateParams,
@@ -45,14 +47,20 @@ import {
   resolveCredentials,
   resolveRegion,
 } from './utils/credentials';
-import { validateCustomHeaders } from './utils/headers';
+import { MAX_SIMPLE_HEADERS, validateCustomHeaders } from './utils/headers';
 import { htmlToPlainText } from './utils/html-to-text';
 import { buildRawEmailMessage } from './utils/mime';
+import { buildSimpleEmailInput, type SimpleEmailParts } from './utils/simple-content';
+import { readTenant, refuseTenant } from './utils/tenant-name';
 import {
   normalizeEmailAddress,
   normalizeEmailAddresses,
   validateEmailParams,
 } from './utils/validation';
+import { guardRequest, hasTenantName, NEEDS_NEWER } from './utils/wire-guard';
+
+const TEMPLATE_TENANT =
+  'Templates do not support `tenant`: they use SES v1, which has no tenants. Use send() or sendBatch().';
 
 export class WrapsEmail {
   private sesClient: SESClient;
@@ -77,6 +85,12 @@ export class WrapsEmail {
   public readonly suppression: WrapsEmailSuppression;
 
   /**
+   * Tenant management (SES v2): one tenant per customer you send for
+   * Always available when credentials are configured
+   */
+  public readonly tenants: WrapsEmailTenants;
+
+  /**
    * Signed reply-to threading
    * Only available when `replyThreading` is configured
    */
@@ -87,6 +101,9 @@ export class WrapsEmail {
    * resolution can honor it without re-reading config.
    */
   private readonly replyDomainOverride: string | undefined;
+
+  /** `'v2'` sends every `send()` through SES v2, also without a tenant. */
+  private readonly api: WrapsEmailConfig['api'];
 
   /** Clients this instance created itself and is responsible for closing. */
   private readonly ownedClients: Array<{ destroy(): void }> = [];
@@ -110,6 +127,13 @@ export class WrapsEmail {
   };
 
   constructor(config: WrapsEmailConfig = {}) {
+    if (config.api !== undefined && config.api !== 'v2') {
+      throw new ValidationError(
+        `Invalid \`api\`: ${JSON.stringify(config.api)}. Use 'v2', or leave it out.`,
+        'api'
+      );
+    }
+    this.api = config.api;
     this.region = resolveRegion(config.region);
     this.sesClient = createSESClient(config, this.region);
 
@@ -167,7 +191,7 @@ export class WrapsEmail {
       this.events = null;
     }
 
-    // Initialize SES v2 client (used by suppression and batch)
+    // Initialize SES v2 client (used by suppression, tenants, batch and sends as a tenant)
     if (config.sesv2Client) {
       this.sesv2Client = config.sesv2Client;
     } else {
@@ -181,6 +205,7 @@ export class WrapsEmail {
       this.sesv2Client = new SESv2Client(sesv2Config);
     }
     this.suppression = new WrapsEmailSuppression(this.sesv2Client);
+    this.tenants = new WrapsEmailTenants(this.sesv2Client);
 
     // Initialize reply threading if configured
     this.replyDomainOverride = config.replyThreading?.replyDomain;
@@ -226,6 +251,8 @@ export class WrapsEmail {
    * type rejects both "no body" and `html` + `react` together at compile time.
    * A plain-text part is auto-generated from `html` when `text` is omitted.
    * Passing `attachments` or `headers` switches to `SendRawEmail` transparently.
+   * Naming a `tenant`, or `api: 'v2'` on the client, sends through SES v2 `SendEmail` instead, which
+   * takes attachments and up to 15 custom headers.
    *
    * @param params - Sender, recipients, subject, and body. See {@link SendEmailParams}.
    * @returns The SES `messageId` and `requestId`, plus `conversationId` /
@@ -237,6 +264,10 @@ export class WrapsEmail {
    * @throws {SandboxError} When SES rejects the send because an identity is not
    *   verified in the region used. The message separates the two causes: a
    *   region mismatch and the SES sandbox.
+   * @throws {TenantPausedError} When sending is paused for the tenant.
+   * @throws {TenantNotReadyError} When the domain or the configuration set is not associated with
+   *   the tenant.
+   * @throws {TenantNotFoundError} When there is no such tenant.
    * @throws {SESError} For every other SES failure, carrying `code`,
    *   `requestId`, and `retryable`.
    *
@@ -265,12 +296,17 @@ export class WrapsEmail {
    * ```
    */
   async send(params: SendEmailParams): Promise<SendEmailResult> {
+    const tenant = readTenant(params);
+    const useV2 = tenant !== undefined || this.api === 'v2';
+
     // Validate parameters
     validateEmailParams(params);
 
     // Validate custom headers before any network call; passing them switches
-    // this send to the raw-MIME path below.
-    const customHeaders = params.headers ? validateCustomHeaders(params.headers) : undefined;
+    // an SES v1 send to the raw-MIME path below.
+    const customHeaders = params.headers
+      ? validateCustomHeaders(params.headers, useV2 ? MAX_SIMPLE_HEADERS : undefined)
+      : undefined;
 
     // Resolve reply-to (signed token when conversationId is set)
     const replyToResolved = await this.resolveReplyTo({
@@ -297,6 +333,21 @@ export class WrapsEmail {
     // Auto-generate plain text from HTML when not explicitly provided
     if (html && !text) {
       text = htmlToPlainText(html);
+    }
+
+    if (useV2) {
+      return this.sendV2(
+        params,
+        {
+          html,
+          text,
+          headers: customHeaders,
+          // Unsigned reply-to addresses are formatted from `params.replyTo`.
+          signedReplyTo: params.replyTo ? undefined : replyToResolved.replyToAddresses,
+          tenant,
+        },
+        replyToResolved
+      );
     }
 
     // Attachments or custom headers require the raw-MIME path (SendRawEmail);
@@ -365,6 +416,39 @@ export class WrapsEmail {
       return result;
     } catch (error) {
       throw await this.handleSESError(error);
+    }
+  }
+
+  /** Send through SES v2 `SendEmail` with `Content.Simple`. */
+  private async sendV2(
+    params: SendEmailParams,
+    parts: SimpleEmailParts,
+    threading: { conversationId?: string; sendId?: string }
+  ): Promise<SendEmailResult> {
+    const { tenant } = parts;
+    const command = new SendEmailV2Command(buildSimpleEmailInput(params, parts));
+    if (tenant) {
+      guardRequest(command, hasTenantName(tenant), NEEDS_NEWER);
+    }
+
+    try {
+      const response = await this.sesv2Client.send(command);
+
+      if (!response.MessageId || !response.$metadata.requestId) {
+        throw new Error('Invalid response from SES: missing MessageId or requestId');
+      }
+
+      const result: SendEmailResult = {
+        messageId: response.MessageId,
+        requestId: response.$metadata.requestId,
+      };
+      if (threading.conversationId) {
+        result.conversationId = threading.conversationId;
+        result.sendId = threading.sendId;
+      }
+      return result;
+    } catch (error) {
+      throw toTenantError(error, tenant) ?? (await this.handleSESError(error, this.sesv2Client));
     }
   }
 
@@ -515,22 +599,25 @@ export class WrapsEmail {
   }
 
   /**
-   * Resolve the region this client actually sends to. Errors name it, so an
+   * Resolve the region a client actually sends to. Errors name it, so an
    * identity verified in another region is distinguishable from a sandbox block.
    */
-  private async resolvedRegion(): Promise<string | undefined> {
+  private async resolvedRegion(client: SESClient | SESv2Client): Promise<string | undefined> {
     try {
-      return await this.sesClient.config.region();
+      return await client.config.region();
     } catch {
       return undefined;
     }
   }
 
-  private async handleSESError(error: unknown): Promise<Error> {
+  private async handleSESError(
+    error: unknown,
+    client: SESClient | SESv2Client = this.sesClient
+  ): Promise<Error> {
     // Only the unverified-identity guidance names the region, and resolving it
     // can walk to IMDS. Skip that work for every other failure — including the
     // credential error that is the most common first-run outcome.
-    const region = isUnverifiedIdentityError(error) ? await this.resolvedRegion() : undefined;
+    const region = isUnverifiedIdentityError(error) ? await this.resolvedRegion(client) : undefined;
     return mapAwsSdkError(error, 'SES request failed', { region });
   }
 
@@ -538,6 +625,8 @@ export class WrapsEmail {
    * Send email using an SES template
    */
   async sendTemplate(params: SendTemplateParams): Promise<SendEmailResult> {
+    refuseTenant(params, 'tenant', TEMPLATE_TENANT);
+
     const replyToResolved = await this.resolveReplyTo({
       from: params.from,
       replyTo: params.replyTo,
@@ -593,6 +682,11 @@ export class WrapsEmail {
    * Send bulk emails using an SES template (up to 50 recipients)
    */
   async sendBulkTemplate(params: SendBulkTemplateParams): Promise<SendBulkTemplateResult> {
+    refuseTenant(params, 'tenant', TEMPLATE_TENANT);
+    for (const [i, destination] of params.destinations.entries()) {
+      refuseTenant(destination, `destinations[${i}].tenant`, TEMPLATE_TENANT);
+    }
+
     if (params.destinations.length > 50) {
       throw new ValidationError('Maximum 50 destinations allowed per bulk send');
     }
@@ -674,6 +768,12 @@ export class WrapsEmail {
    *
    * **Note:** Literal `{{` and `}}` in HTML content will be interpreted as
    * SES template placeholders.
+   *
+   * @param params - Sender, entries, and optional `tenant`: one tenant for the whole batch.
+   * @returns One result per entry. A failure caused by the tenant has a `code`.
+   * @throws {ValidationError} On an empty, oversized or malformed `entries` array, or a `tenant`
+   *   without a value or on a single entry.
+   * @throws {CredentialsError} When the AWS credential chain produced nothing.
    *
    * @example
    * ```typescript

@@ -66,9 +66,12 @@ const MAX_HEADER_NAME_LENGTH = 126;
 const MAX_HEADER_VALUE_LENGTH = 995;
 const MAX_HEADER_COMBINED_LENGTH = 996;
 
-// Sanity cap — SES documents no explicit header-count limit, but nothing
-// legitimate (List-Unsubscribe, tracking headers, etc.) needs more than this.
+// Sanity cap for raw messages — SES documents no explicit header-count limit there, but
+// nothing legitimate (List-Unsubscribe, tracking headers, etc.) needs more than this.
 const MAX_CUSTOM_HEADERS = 50;
+
+/** SES v2 refuses a `Content.Simple` message with more custom headers than this. */
+export const MAX_SIMPLE_HEADERS = 15;
 
 // Set by SES or the SDK itself. Letting callers set these would clash with
 // the real value or let a caller spoof envelope fields.
@@ -103,19 +106,18 @@ function isPrintableAscii(char: string): boolean {
  * Enforces SESv2's `MessageHeader` limits (name/value charset and length),
  * rejects headers that SES or the SDK already set, and caps the header count.
  *
+ * @param maxHeaders - The most headers to allow. Default 50.
  * @returns The headers as an ordered array, insertion order preserved.
  * @throws {ValidationError} On the first invalid entry, with `field: 'headers'`.
  */
 export function validateCustomHeaders(
-  headers: Record<string, string>
+  headers: Record<string, string>,
+  maxHeaders = MAX_CUSTOM_HEADERS
 ): Array<{ name: string; value: string }> {
   const entries = Object.entries(headers);
 
-  if (entries.length > MAX_CUSTOM_HEADERS) {
-    throw new ValidationError(
-      `No more than ${MAX_CUSTOM_HEADERS} custom headers are allowed`,
-      'headers'
-    );
+  if (entries.length > maxHeaders) {
+    throw new ValidationError(`No more than ${maxHeaders} custom headers are allowed`, 'headers');
   }
 
   return entries.map(([name, value]) => {

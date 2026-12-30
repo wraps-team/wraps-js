@@ -70,6 +70,7 @@
     "@types/react": "^19.2.3",
     "@vercel/oidc-aws-credentials-provider": "3.3.17",
     "@vitest/coverage-v8": "^4.0.8",
+    "client-sesv2-3-1056": "npm:@aws-sdk/client-sesv2@3.1056.0",
     "tsup": "^9.0.0",
     "typescript": "^5.9.3",
     "vitest": "^4.0.8"
