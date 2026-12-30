@@ -221,10 +221,10 @@ export interface SendEmailParamsBase {
   configurationSetName?: string;
 
   /**
-   * SES tenant to send as (optional). The tenant must exist, and `from`'s domain and the
-   * configuration set must be associated with it: see `email.tenants.create()`. A configuration set
-   * is optional, but one you name as `configurationSetName` must be associated with the tenant, or
-   * the send throws `TenantNotReadyError`.
+   * SES tenant to send as (optional). The tenant must exist, and `from`'s domain must be associated
+   * with it: see `email.tenants.create()`. A configuration set is optional, but the one the send uses
+   * must be associated too, or the send throws `TenantNotReadyError`: `configurationSetName`, or else
+   * the default one of `from`'s identity.
    * A key that is present must hold a name: `undefined`, `null` and `''` are refused, so a missing
    * value can't turn into a send outside every tenant.
    */
@@ -879,8 +879,8 @@ export interface CreateTenantOptions {
    */
   identities: string[];
   /**
-   * More configuration sets this tenant may send with. A set is optional, but a send that
-   * names one must use a set associated with the tenant, or it throws `TenantNotReadyError`.
+   * More configuration sets this tenant may send with, besides each identity's default one. A set is
+   * optional, but a send that uses one that isn't associated throws `TenantNotReadyError`.
    */
   configurationSets?: string[];
   /** Default for a new tenant: `standard`. Left out, an existing tenant keeps its policy. */

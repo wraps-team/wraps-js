@@ -104,9 +104,10 @@ passes `tenant: 'name'` to `send`, `sendBatch` (one tenant per call) or the Work
 `tenant` without a value: it throws. Templates and the inbox don't support tenants. A tenant can send
 as any address on its domains, so check `from` first. Catch `TenantPausedError`,
 `TenantNotReadyError` and `TenantNotFoundError`; only their messages from a send are safe to show a
-customer. A configuration set is optional for a send as a tenant; one you name as
-`configurationSetName` must be associated with the tenant, or the send throws `TenantNotReadyError`. Sends as a tenant don't use an injected `client`: inject `sesv2Client` for the
-same account and region too.
+customer. A configuration set is optional for a send as a tenant, but the one it uses must be
+associated with the tenant, or the send throws `TenantNotReadyError`: `configurationSetName`, or else
+the default one of `from`'s identity. Sends as a tenant don't use an injected `client`: inject
+`sesv2Client` for the same account and region too.
 
 ### `@wraps.dev/sms`
 

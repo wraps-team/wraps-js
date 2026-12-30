@@ -70,6 +70,7 @@ describe('toTenantError', () => {
     ['MessageRejected', PAUSED, TenantPausedError, 'TenantPausedError'],
     ['AccessDeniedException', NOT_READY, TenantNotReadyError, 'TenantNotReadyError'],
     ['NotFoundException', NOT_FOUND, TenantNotFoundError, 'TenantNotFoundError'],
+    ['NotFoundException', NOT_FOUND_LIST, TenantNotFoundError, 'TenantNotFoundError'],
   ])('turns %s into its own error', (name, message, ErrorClass, className) => {
     const cause = awsError(name, message);
     const error = toTenantError(cause, 'crumb-and-clover');
@@ -91,6 +92,7 @@ describe('toTenantError', () => {
     ['MessageRejected', PAUSED],
     ['AccessDeniedException', NOT_READY],
     ['NotFoundException', NOT_FOUND],
+    ['NotFoundException', NOT_FOUND_LIST],
   ])('keeps the account number and ARNs of a %s out of the message', (name, message) => {
     for (const tenant of ['crumb-and-clover', undefined]) {
       const error = toTenantError(awsError(name, message), tenant);

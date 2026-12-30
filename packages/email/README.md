@@ -640,7 +640,7 @@ await email.send({
 
 `create()` looks up every identity and configuration set first, so a typo creates nothing. It also associates each identity's own default configuration set. Calling it again is safe: it returns `created: false` and adds what is missing.
 
-A configuration set is optional for a send as a tenant: Amazon accepted a send with none on the send, the identity or the tenant. A set you do name must be associated with the tenant, or the send throws `TenantNotReadyError`. Pass one in `configurationSets` to allow it.
+A configuration set is optional for a send as a tenant: in our test Amazon accepted a send with none on the send, the identity or the tenant, although its [guide](https://docs.aws.amazon.com/ses/latest/dg/tenants.html) asks for one. A set that the send does use must be associated with the tenant, or the send throws `TenantNotReadyError`. That is the one you name as `configurationSetName`, or else the default one of `from`'s identity. `create()` associates the sets in `configurationSets` and the default each identity has at that moment. When an identity gets another default later, call `create()` again with the same options.
 
 | Option of `create()` | |
 |---|---|
@@ -731,7 +731,7 @@ Fill in `REGION`, `ACCOUNT` and the example names.
 
 **Manage tenants.** `create()` tags the new tenant, and Amazon asks for `ses:TagResource` on every tagged create, so this policy includes it for the tag `ManagedBy: wraps`. That also lets `adopt: true` work, and it means that this role can mark any tenant as made by Wraps and then delete it. The tag guards against mistakes, not against this role.
 
-Amazon checks `ses:GetTenant` against resource `*` when the tenant doesn't exist, so it sits with `ses:ListTenants`: with `tenant/*` alone, `get()`, `pause()` and `delete()` of a missing tenant fail with a missing permission.
+Amazon checks `ses:GetTenant` against resource `*` when the tenant doesn't exist, so it sits with `ses:ListTenants`. This lets the role read every tenant in the account, in all regions. With `tenant/*` alone, `tenants.get()`, `pause()`, `resume()` and `delete()` of a missing tenant fail with a missing permission. The `suppression` calls for a missing tenant still do under this policy: they throw an `SESError` with `code` `'AccessDeniedException'`, not `TenantNotFoundError`.
 
 ```json
 {
@@ -787,7 +787,7 @@ Amazon checks `ses:GetTenant` against resource `*` when the tenant doesn't exist
 }
 ```
 
-**Send as one tenant.** This policy limits a role to one tenant and one `from` address. It leaves out `ses:SendBulkEmail`, so `sendBatch()` is refused. Don't add that action without conditions: in our test, a role that had it could send a batch as another tenant and from another address when the batch named no configuration set.
+**Send as one tenant.** This policy limits a role to one tenant and one `from` address. It leaves out `ses:SendBulkEmail`, so `sendBatch()` is refused. Don't add that action to this role: in our test, a role that had it without conditions could send a batch as another tenant and from another address when the batch named no configuration set. Amazon lists no `ses:FromAddress` condition for it, and we haven't tested it with `ses:TenantName`.
 
 ```json
 {

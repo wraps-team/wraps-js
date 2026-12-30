@@ -86,7 +86,7 @@ export function classifyTenantFailure(name: string, message: string): TenantErro
     return 'tenant_not_ready';
   }
   // NotFoundException also covers a missing configuration set. A send says "Tenant <name> for
-  // AwsAccountId <id> not found."; the block list calls say "The requested tenant <<name>> does not
+  // AwsAccountId <id> not found."; the block list calls say "The requested tenant <name> does not
   // exist." (the name between angle brackets).
   if (
     name === 'NotFoundException' &&
