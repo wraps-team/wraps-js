@@ -640,7 +640,7 @@ await email.send({
 
 `create()` looks up every identity and configuration set first, so a typo creates nothing. It also associates each identity's own default configuration set. Calling it again is safe: it returns `created: false` and adds what is missing.
 
-A configuration set is optional for a send as a tenant: in our test Amazon accepted a send with none on the send, the identity or the tenant, although its [guide](https://docs.aws.amazon.com/ses/latest/dg/tenants.html) asks for one. A set that the send does use must be associated with the tenant, or the send throws `TenantNotReadyError`. That is the one you name as `configurationSetName`, or else the default one of `from`'s identity. `create()` associates the sets in `configurationSets` and the default each identity has at that moment. When an identity gets another default later, call `create()` again with the same options.
+A configuration set is optional for a send as a tenant: in our test Amazon accepted a send with none on the send, the identity or the tenant, although its [guide](https://docs.aws.amazon.com/ses/latest/dg/tenants.html) asks for one. A set that the send does use must be associated with the tenant, or the send throws `TenantNotReadyError`. That is the one you name as `configurationSetName`, or else the default one of `from`'s identity. `create()` associates the sets in `configurationSets` and the default each identity has at that moment. When an identity gets another default later, call `create()` again with the same options. Do it right away: Amazon can take a few minutes to apply a new default, so in our test some sends still went through at first and later all of them failed.
 
 | Option of `create()` | |
 |---|---|
@@ -787,7 +787,9 @@ Amazon checks `ses:GetTenant` against resource `*` when the tenant doesn't exist
 }
 ```
 
-**Send as one tenant.** This policy limits a role to one tenant and one `from` address. It leaves out `ses:SendBulkEmail`, so `sendBatch()` is refused. Don't add that action to this role: in our test, a role that had it without conditions could send a batch as another tenant and from another address when the batch named no configuration set. Amazon lists no `ses:FromAddress` condition for it, and we haven't tested it with `ses:TenantName`.
+**Send as one tenant.** This policy limits a role to one tenant and one `from` address, for `send()` and `sendBatch()`. Under `Resource`, list every configuration set the role sends with, including the default one of `from`'s identity: a send that names no set still uses that default, and Amazon refuses it when the policy doesn't list it.
+
+Keep both conditions on all three actions. Without `ses:TenantName` the role can send as any tenant, and without `ses:FromAddress` from any address of the identity. Amazon's [list of condition keys](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonsimpleemailservicev2.html) doesn't name `ses:FromAddress` for `ses:SendBulkEmail`, but in our test it limited batches as well. If Amazon stopped filling it in, this policy would refuse batches, not let more through.
 
 ```json
 {
@@ -795,7 +797,7 @@ Amazon checks `ses:GetTenant` against resource `*` when the tenant doesn't exist
   "Statement": [
     {
       "Effect": "Allow",
-      "Action": "ses:SendEmail",
+      "Action": ["ses:SendEmail", "ses:SendBulkEmail", "ses:SendBulkTemplatedEmail"],
       "Resource": ["arn:aws:ses:REGION:ACCOUNT:identity/apps.example.com", "arn:aws:ses:REGION:ACCOUNT:configuration-set/my-set"],
       "Condition": {
         "StringEquals": { "ses:TenantName": "crumb-and-clover", "ses:FromAddress": "orders@apps.example.com" }
