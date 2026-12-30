@@ -104,7 +104,7 @@ describe('suppression with a tenant', () => {
     answer = {
       status: 404,
       type: 'NotFoundException',
-      body: { message: `Tenant ${TENANT} for AwsAccountId 123456789012 not found.` },
+      body: { message: `The requested tenant <${TENANT}> does not exist.` },
     };
     const error = await call(new WrapsEmailSuppression(createClient(current)), {
       tenant: TENANT,
